@@ -1,0 +1,22 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+dist/
+build/
+*.spec
+
+# Local settings and experimental data
+settings.json
+*.broken.json
+config.local.json
+logs/
+data_logs/
+demo_logs/
+VacubeData/
+
+# Development environment
+.env
+.env.*
+.vscode/
+.idea/

@@ -1,0 +1,68 @@
+# Vacube
+
+Temperature and vacuum pressure monitoring for the QuEST lab at MSU/FRIB.
+
+This release reorganizes GreenBeamMonitor V4 into a more readable project.
+Its interface, measurement commands and existing log format are retained.
+
+## Start here (Windows)
+
+1. Extract the entire ZIP. Open the extracted **Vacube** folder.
+2. Double-click **Start_Demo.bat**. It uses simulated data, not the instruments.
+3. If the demo does not open, run **Setup_Windows.bat** once, then try again.
+   Python 3.10 or newer must be installed.
+
+| File | What it does |
+|---|---|
+| Start_Demo.bat | Open the demo with synthetic readings |
+| Start_Monitor.bat | Open the actual monitor |
+| Setup_Windows.bat | Install Python packages in a local Vacube environment |
+| Run_Tests.bat | Run automated checks |
+| Build_Windows_App.bat | Create an executable in `dist/Vacube.exe` |
+| run_vacube.py | Start the program directly with Python |
+| DEVELOPER_GUIDE.md | Learn where to edit the code |
+
+These scripts can reuse an existing QuEST Python environment. The setup
+script creates a separate Vacube environment under Local AppData, outside
+OneDrive. Nothing needs to be installed into the global Python environment.
+
+### Using the monitor
+
+- Choose Temperature, Pressure or Split screen. Each channel has its own plot.
+- Scroll to zoom or drag to move through time. Double-click to enlarge a plot.
+  Press Esc to close the enlarged plot.
+- The top time controls change the range for all plots.
+- In Settings, change sensor names, visibility, log folder and COM ports.
+- In an enlarged plot, use Save to export a figure or full-resolution CSV.
+
+### Before recording real data
+
+Use demo mode first. Coordinate hardware testing with the lab team.
+Close any other software using the same serial ports. Select the actual
+log folder and confirm COM ports in Settings. The default COM ports are
+COM6 (218) and COM8 (XGS-600); the 331 port is not yet known.
+The 331 driver assumes serial communication at 9600 baud.
+
+Compare readings to the instruments' front panels before relying on the app.
+Use **View only** on computers that should never record from hardware.
+The app is a monitor and logger, not an interlock or safety controller.
+
+| Instrument | Channels | Existing folder |
+|---|---:|---|
+| Lake Shore 218 | 8 temperatures | lakeshore_218 |
+| Lake Shore 331 | 2 temperatures (A/B) | lakeshore_331 |
+| Agilent XGS-600 | 8 pressure channels | agilent_xgs_600 |
+| MKS 902B / 925 | Historical pressure logs only | mks_902b / mks_925 |
+
+Daily text log names and columns are unchanged from V4. Demo logs are isolated
+in the Vacube application data folder and regenerated on each demo launch.
+Settings, crash logs and rescued readings live in `%APPDATA%\Vacube`.
+If you previously configured GreenBeamMonitor, recheck your settings here;
+they are not automatically migrated.
+
+### Build a Windows app
+
+Run **Build_Windows_App.bat** after setup. Copy the resulting
+`dist\Vacube.exe` to the target computer. It is intended to run without Python
+installed there. The executable is not digitally signed. The Windows build
+and instrument connections still need validation on the actual lab computer.

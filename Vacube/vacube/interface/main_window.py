@@ -1,0 +1,437 @@
+"""Main window."""
+
+import copy
+import datetime
+
+from PySide6 import QtCore, QtGui, QtWidgets
+
+from vacube import configuration
+from vacube.data import log_files
+from vacube.interface import theme
+from vacube.instruments import DRIVERS, SimulatedInstrument
+from vacube.interface.enlarged_plot import EnlargedPlot
+from vacube.interface.plot_panel import PlotPanel
+from vacube.data.log_reader import LogReader
+from vacube.data.recording import MeasurementRecorder
+from vacube.interface.settings_dialog import SettingsDialog
+from vacube.interface.shared_widgets import Channel, label
+from vacube.interface.instrument_status import InstrumentStatus
+
+VIEWS = [("Temperature", "temp"), ("Pressure", "pressure"), ("Split screen", "split")]
+SPANS = [("1 h", 3600), ("6 h", 6 * 3600), ("24 h", 86400), ("7 days", 7 * 86400)]
+
+
+class MainWindow(QtWidgets.QMainWindow):
+    def __init__(self, settings_data, demo=False, save=configuration.save):
+        super().__init__()
+        self.settings_data, self.demo, self._save_cfg = settings_data, demo, save
+        # Simulated readings only ever go here, whatever the settings say.
+        self.demo_root = settings_data["log_root"] if demo else None
+        self.snapshot, self.reader, self.recorders = None, None, {}
+        self.states, self.big = {}, None
+        self.elsewhere, self.stopped_at = {}, {}
+        self.span, self.follow = 86400, True
+        now = log_files.current_time_seconds()
+        self.x = (now - self.span, now)
+        self.setWindowTitle("Vacube" + (" (demo)" if demo else ""))
+        self.resize(1600, 940)
+        self.build()
+        self.start_reader()
+        self.clock = QtCore.QTimer(self, interval=1000, timeout=self.tick)
+        self.clock.start()
+        if settings_data["start_on_open"] and not settings_data["view_only"]:
+            self.record_all()
+
+    def record_all(self):
+        for instrument_id in DRIVERS:
+            if self.demo or self.settings_data["instruments"][instrument_id]["port"]:
+                self.toggle(instrument_id)
+
+    # ---- layout ----
+    def build(self):
+        if self.big:
+            self.big.finish()
+        c = self.colors = theme.get(self.settings_data["theme"])
+        QtWidgets.QApplication.instance().setStyleSheet(theme.build_stylesheet(c))
+        page = QtWidgets.QWidget()
+        page.setObjectName("page")
+        v = QtWidgets.QVBoxLayout(page)
+        v.setContentsMargins(10, 8, 10, 10)
+        v.setSpacing(8)
+        if self.demo:
+            v.addWidget(
+                label(
+                    "Demo mode: these readings are simulated, not from the instruments.", "banner"
+                )
+            )
+
+        line = QtWidgets.QHBoxLayout()
+        line.setSpacing(6)
+        self.cards = {}
+        for instrument_id in DRIVERS:
+            card = InstrumentStatus(configuration.SOURCES[instrument_id], c, self.settings_data)
+            card.clicked.connect(self.toggle)
+            self.cards[instrument_id] = card
+            line.addWidget(card, 1)
+        v.addLayout(line)
+
+        bar = QtWidgets.QHBoxLayout()
+        bar.setSpacing(6)
+        self.tabs = QtWidgets.QButtonGroup(self)
+        for k, (text, view) in enumerate(VIEWS):
+            b = QtWidgets.QPushButton(text)
+            b.setObjectName("tab")
+            b.setCheckable(True)
+            b.setChecked(view == self.settings_data["view"])
+            b.setShortcut(f"Ctrl+{k + 1}")
+            b.setToolTip(f"Ctrl+{k + 1}")
+            b.clicked.connect(lambda _=0, v=view: self.set_view(v))
+            self.tabs.addButton(b, k)
+            bar.addWidget(b)
+        bar.addSpacing(20)
+        bar.addWidget(label("Show last", "soft"))
+        self.span_group = QtWidgets.QButtonGroup(self)
+        self.span_group.setExclusive(False)
+        for text, secs in SPANS:
+            b = QtWidgets.QPushButton(text)
+            b.setCheckable(True)
+            b.clicked.connect(lambda _=0, s=secs: self.go_live(s))
+            self.span_group.addButton(b, secs)
+            bar.addWidget(b)
+        bar.addSpacing(12)
+        bar.addWidget(label("or one day", "soft"))
+        prev, nxt = QtWidgets.QToolButton(text="‹"), QtWidgets.QToolButton(text="›")
+        prev.setToolTip("Previous day with data")
+        nxt.setToolTip("Next day with data")
+        prev.clicked.connect(lambda: self.step_day(-1))
+        nxt.clicked.connect(lambda: self.step_day(1))
+        self.date = QtWidgets.QDateEdit(QtCore.QDate.currentDate(), calendarPopup=True)
+        self.date.setDisplayFormat("ddd, MMM d, yyyy")
+        self.date.setMinimumWidth(170)
+        self.date.setToolTip("Days with data are bold in the calendar")
+        cal = self.date.calendarWidget()
+        cal.setVerticalHeaderFormat(QtWidgets.QCalendarWidget.NoVerticalHeader)
+        cal.clicked.connect(lambda *_: self.show_day())
+        self.date.editingFinished.connect(self._date_typed)
+        for w in (prev, self.date, nxt):
+            bar.addWidget(w)
+        self.back = QtWidgets.QPushButton("Back to live")
+        self.back.setObjectName("primary")
+        self.back.clicked.connect(lambda: self.go_live(self.span))
+        bar.addSpacing(8)
+        bar.addWidget(self.back)
+        bar.addStretch()
+        for text, fn in (("Open log folder", self.open_folder), ("Settings", self.settings)):
+            b = QtWidgets.QPushButton(text)
+            b.clicked.connect(fn)
+            bar.addWidget(b)
+        v.addLayout(bar)
+
+        channels = [
+            Channel(s, i, self.settings_data, c)
+            for s in configuration.SOURCES.values()
+            for i in range(s.n)
+        ]
+        body = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
+        body.setHandleWidth(14)
+        body.setChildrenCollapsible(False)
+        self.panels = []
+        for kind, title in (("temp", "Temperatures"), ("pressure", "Pressures")):
+            mine = [
+                channel
+                for channel in channels
+                if channel.instrument_definition.kind == kind and channel.channel_settings["show"]
+            ]
+            if not mine:
+                continue
+            p = PlotPanel(kind, title, mine, 3, c, self.settings_data, self.states)
+            p.enlarge.connect(self.enlarge)
+            p.zoomed.connect(self._load_days)
+            p.limits_changed.connect(self._limits_changed)
+            body.addWidget(p)
+            self.panels.append(p)
+        body.setSizes([1000] * len(self.panels))
+        v.addWidget(body, 1)
+        self.nothing = label(
+            "Every channel here is hidden. Turn some on under Settings > Channels.", "soft"
+        )
+        self.nothing.setAlignment(QtCore.Qt.AlignCenter)
+        v.addWidget(self.nothing, 1)
+        self._show_panels()
+        self.setCentralWidget(page)
+        page.setFocusPolicy(QtCore.Qt.ClickFocus)
+        page.setFocus()
+        self._mark()
+
+    def set_view(self, view):
+        self.settings_data["view"] = view
+        for k, (_, v) in enumerate(VIEWS):
+            self.tabs.button(k).setChecked(v == view)
+        self._store()
+        self._show_panels()
+        self.redraw()
+        self.refresh_status()
+
+    def _show_panels(self):
+        view = self.settings_data["view"]
+        for p in self.panels:
+            p.setVisible(view in (p.kind, "split"))
+            p.set_columns(4 if view == "temp" else 3)
+            p.arrange(self.snapshot)
+        # The chosen kind may have every channel hidden in Settings.
+        self.nothing.setVisible(all(p.isHidden() for p in self.panels))
+
+    # ---- enlarged plot ----
+    def enlarge(self, tile):
+        if self.big:
+            return
+        tile._leave()
+        self.big = EnlargedPlot(tile, self)
+        self.big.closed.connect(self._unlarge)
+        self.big.limits_changed.connect(self._store)
+        self.refresh_status()
+
+    def _unlarge(self):
+        self.big = None
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if self.big:
+            QtCore.QTimer.singleShot(0, lambda: self.big and self.big.follow_window())
+
+    def _store(self):
+        try:
+            self._save_cfg(self.settings_data)
+        except OSError:
+            pass
+
+    def _limits_changed(self):
+        self._store()
+        self.redraw()
+
+    # ---- time range ----
+    def _mark(self):
+        for b in self.span_group.buttons():
+            b.setChecked(self.follow and self.span_group.id(b) == self.span)
+        self.back.setVisible(not self.follow)
+
+    def _set_shared(self, lo, hi):
+        """Choosing a range at the top applies to every plot."""
+        for s in self.states.values():
+            s.x = None
+        self.x = (lo, hi)
+        self._mark()
+        self.redraw()
+        self._load_days()
+
+    def go_live(self, span):
+        self.span, self.follow = span, True
+        self.date.setDate(QtCore.QDate.currentDate())
+        now = log_files.current_time_seconds()
+        self._set_shared(now - span, now)
+
+    def _date_typed(self):
+        # Also fires on focus loss, so act only if the date really changed.
+        if self.date.hasFocus() and self.date.date() != self._shown_day():
+            self.show_day()
+
+    def _shown_day(self):
+        d = log_files.seconds_to_time(self.x[1] - 1)
+        return QtCore.QDate(d.year, d.month, d.day)
+
+    def show_day(self, day=None):
+        if day:
+            self.date.setDate(QtCore.QDate(day.year, day.month, day.day))
+        d = self.date.date()
+        lo = log_files.time_to_seconds(datetime.datetime(d.year(), d.month(), d.day()))
+        self.follow = False
+        self._set_shared(lo, lo + 86400)
+
+    def step_day(self, direction):
+        have = set().union(*self.snapshot.days.values()) if self.snapshot else set()
+        cur = self.date.date().toPython()
+        there = [x for x in have if (x > cur if direction > 0 else x < cur)]
+        if there:
+            self.show_day(min(there) if direction > 0 else max(there))
+
+    def redraw(self):
+        for p in self.panels:
+            if not p.isHidden():
+                p.show_data(self.snapshot, self.x)
+        if self.big:
+            self.big.tile.show_data(self.snapshot, self.x)
+
+    def _load_days(self):
+        days = set()
+        for lo, hi in {self.x, *(s.x for s in self.states.values() if s.x)}:
+            d, last = log_files.seconds_to_time(lo).date(), log_files.seconds_to_time(hi - 1).date()
+            while d <= last:
+                days.add(d)
+                d += datetime.timedelta(days=1)
+        self.reader.set_days(days)
+
+    # ---- data ----
+    def start_reader(self):
+        if self.reader:
+            self.reader.shutdown()
+        self.reader = LogReader(
+            {
+                instrument_id: configuration.folder(self.settings_data, instrument_id)
+                for instrument_id in configuration.SOURCES
+            }
+        )
+        self.reader.updated.connect(self.on_snapshot)
+        self._load_days()
+        self.reader.start()
+
+    def on_snapshot(self, snapshot):
+        old, self.snapshot = self.snapshot, snapshot
+        for instrument_id in DRIVERS:
+            recording_worker = self.recorders.get(instrument_id)
+            new = snapshot.latest.get(instrument_id)
+            was = old.latest.get(instrument_id) if old else None
+            if recording_worker and recording_worker.active:
+                self.stopped_at[instrument_id] = log_files.current_time_seconds()
+                self.elsewhere.pop(instrument_id, None)
+            elif new and was and new[0] > max(was[0], self.stopped_at.get(instrument_id, 0)):
+                # Rows are arriving that this app did not write.
+                self.elsewhere[instrument_id] = (log_files.current_time_seconds(), new[2])
+        if self.follow:
+            now = log_files.current_time_seconds()
+            self.x = (now - self.span, now)
+        self.redraw()
+        if not old or snapshot.days != old.days:
+            self._bold_days()
+        self.refresh_status()
+
+    def _bold_days(self):
+        cal, bold = self.date.calendarWidget(), QtGui.QTextCharFormat()
+        bold.setFontWeight(QtGui.QFont.Bold)
+        bold.setForeground(QtGui.QColor(self.colors["accent"]))
+        for days in self.snapshot.days.values():
+            for d in days:
+                cal.setDateTextFormat(QtCore.QDate(d.year, d.month, d.day), bold)
+
+    def tick(self):
+        if self.follow:
+            now = log_files.current_time_seconds()
+            # Redraw only when the window has moved by about a pixel.
+            if now - self.x[1] > max(2, self.span / 600):
+                self.x = (now - self.span, now)
+                self.redraw()
+                self._load_days()
+        self.refresh_status()
+
+    def refresh_status(self):
+        now = log_files.current_time_seconds()
+        for instrument_id, card in self.cards.items():
+            seen = self.elsewhere.get(instrument_id)
+            card.refresh(
+                self.recorders.get(instrument_id),
+                self.snapshot,
+                bool(seen) and now - seen[0] < max(3 * seen[1], 15),
+            )
+        for p in self.panels:
+            p.update_values(self.recorders)
+        if self.big:
+            self.big.tile.update_value(self.recorders)
+
+    # ---- actions ----
+    def toggle(self, instrument_id):
+        recording_worker = self.recorders.get(instrument_id)
+        if recording_worker and recording_worker.active:
+            recording_worker.stop()
+        else:
+            s = self.settings_data["instruments"][instrument_id]
+            if not self.demo and not s["port"]:
+                QtWidgets.QMessageBox.information(
+                    self,
+                    "Choose a port",
+                    f"Choose the port for the {configuration.SOURCES[instrument_id].label} in Settings first.",
+                )
+                return
+            folder = configuration.folder(self.settings_data, instrument_id)
+            if self.demo:
+                folder = configuration.folder({"log_root": self.demo_root}, instrument_id)
+                connect = lambda: SimulatedInstrument(instrument_id)
+            else:
+                connect = lambda port=s["port"]: DRIVERS[instrument_id](port)
+            recording_worker = MeasurementRecorder(
+                instrument_id,
+                connect,
+                folder,
+                s["interval"],
+                padded_time=instrument_id != "lakeshore",
+                rescue_dir=str(
+                    configuration.application_data_folder()
+                    / ("demo-unsaved" if self.demo else "unsaved")
+                    / configuration.SOURCES[instrument_id].subdir
+                ),
+            )
+            self.recorders[instrument_id] = recording_worker
+            recording_worker.start()
+        self.stopped_at[instrument_id] = log_files.current_time_seconds()
+        self.elsewhere.pop(instrument_id, None)
+        self.refresh_status()
+
+    def active(self):
+        return [r for r in self.recorders.values() if r.active]
+
+    def open_folder(self):
+        path = self.settings_data["log_root"]
+        if not QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(path)):
+            QtWidgets.QMessageBox.warning(self, "Log folder", f"Could not open {path}")
+
+    def settings(self):
+        draft = copy.deepcopy(self.settings_data)
+        if (
+            SettingsDialog(draft, self, bool(self.active()), self.demo).exec()
+            != QtWidgets.QDialog.Accepted
+        ):
+            return
+        if self.demo:
+            draft["log_root"] = self.demo_root
+        moved = draft["log_root"] != self.settings_data["log_root"]
+        self.settings_data = draft
+        try:
+            self._save_cfg(draft)
+        except OSError as e:
+            QtWidgets.QMessageBox.warning(self, "Settings", f"Settings could not be saved: {e}")
+        shown = self._shown_day()
+        self.build()
+        if not self.follow:
+            self.date.setDate(shown)
+        if moved:
+            self.snapshot = None
+            self.start_reader()
+        elif self.snapshot:
+            self._bold_days()
+        self.redraw()
+        self.refresh_status()
+
+    def closeEvent(self, e):
+        busy = self.active()
+        if busy and not self.demo:
+            names = " and ".join(configuration.SOURCES[r.instrument_id].label for r in busy)
+            box = QtWidgets.QMessageBox(
+                QtWidgets.QMessageBox.Question,
+                "Stop recording?",
+                f"{names} will stop recording if you close the app.",
+                parent=self,
+            )
+            stop = box.addButton("Stop and close", QtWidgets.QMessageBox.AcceptRole)
+            keep = box.addButton("Keep recording", QtWidgets.QMessageBox.RejectRole)
+            box.setDefaultButton(keep)
+            box.exec()
+            if box.clickedButton() is not stop:
+                e.ignore()
+                return
+        if busy:
+            self.setCursor(QtCore.Qt.WaitCursor)
+            for r in busy:
+                r.stop()
+            for r in busy:
+                r.join(15)
+        self.clock.stop()
+        self.reader.shutdown()
+        e.accept()

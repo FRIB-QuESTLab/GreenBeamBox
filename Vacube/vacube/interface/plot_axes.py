@@ -1,0 +1,141 @@
+"""Axes in the style of a journal figure: a full frame with inward major and
+minor ticks on all four sides, numbers on the bottom and left, and a light grid."""
+
+import math
+
+import numpy as np
+import pyqtgraph as pg
+from PySide6 import QtCore
+
+from vacube.data import log_files
+from vacube.interface.shared_widgets import SUP
+
+
+class _Axis(pg.AxisItem):
+    def __init__(self, side, ink):
+        super().__init__(
+            side, pen=pg.mkPen(ink, width=1), textPen=ink, tickPen=pg.mkPen(ink, width=1)
+        )
+        self.setStyle(
+            tickLength=-7, maxTextLevel=0, tickAlpha=255, showValues=side in ("bottom", "left")
+        )
+        self.enableAutoSIPrefix(False)
+        if side in ("top", "right"):
+            (self.setHeight if side == "top" else self.setWidth)(1)
+
+
+def _multiples(lo, hi, step):
+    return list(np.arange(math.ceil(lo / step - 1e-9), math.floor(hi / step + 1e-9) + 1) * step)
+
+
+class ValueAxis(_Axis):
+    """Temperature or pressure, linear or logarithmic."""
+
+    def tickValues(self, lo, hi, size):
+        if not hi > lo:
+            return []
+        if not self.logMode:
+            rough = (hi - lo) / max(2, size / 42)
+            ten = 10.0 ** math.floor(math.log10(rough))
+            m = next(m for m in (1, 2, 5, 10) if m * ten >= rough * 0.999)
+            while len(_multiples(lo, hi, m * ten)) < 2:  # one number gives no scale
+                m, ten = {10: (5, ten), 5: (2, ten), 2: (1, ten), 1: (5, ten / 10)}[m]
+            return [
+                (m * ten, _multiples(lo, hi, m * ten)),
+                (0, _multiples(lo, hi, m * ten / (4 if m == 2 else 5))),
+            ]
+        a, b = math.ceil(lo - 1e-9), math.floor(hi + 1e-9)
+        inner = [math.log10(m) + d for d in range(a - 1, b + 1) for m in range(2, 10)]
+        inner = [v for v in inner if lo <= v <= hi]
+        step = max(1, math.ceil((b - a + 1) / max(2, size / 24)))
+        decades = [float(v) for v in range(a, b + 1) if v % step == 0]
+        if len(decades) >= 2:
+            small = inner if step == 1 else [float(v) for v in range(a, b + 1)]
+            return [(step, decades), (0, small)]
+        # Under two decades: label 1-2-5 values as well.
+        few = [math.log10(m) + d for d in range(a - 1, b + 1) for m in (1, 2, 5)]
+        return [(1, [v for v in few if lo <= v <= hi]), (0, inner)]
+
+    def tickStrings(self, values, scale, spacing):
+        if not self.logMode:
+            places = max(0, -math.floor(math.log10(spacing) + 1e-9)) if spacing else 0
+            return [f"{v + 0.0:.{places}f}" for v in values]
+        out = []
+        for v in values:
+            e = math.floor(v + 1e-6)
+            m, power = round(10 ** (v - e)), f"10{str(e).translate(SUP)}"
+            out.append(power if m == 1 else f"{m}×{power}")
+        return out
+
+
+class TimeAxis(_Axis):
+    """Clock times, with the date shown at midnight."""
+
+    STEPS = [
+        1,
+        5,
+        10,
+        30,
+        60,
+        300,
+        600,
+        1800,
+        3600,
+        2 * 3600,
+        3 * 3600,
+        6 * 3600,
+        8 * 3600,
+        12 * 3600,
+        86400,
+        2 * 86400,
+        5 * 86400,
+        10 * 86400,
+    ]
+
+    def tickValues(self, lo, hi, size):
+        if not hi > lo:
+            return []
+        want = (hi - lo) / max(1, size / 60)
+        step = next((s for s in self.STEPS if s >= want), self.STEPS[-1])
+        small = next((s for s in self.STEPS if step % s == 0 and 2 <= step / s <= 6), step)
+        return [(step, _multiples(lo, hi, step)), (0, _multiples(lo, hi, small))]
+
+    def tickStrings(self, values, scale, spacing):
+        return [
+            (
+                f"{d:%b} {d.day}"
+                if v % 86400 == 0
+                else f"{d:%H:%M:%S}" if spacing < 60 else f"{d:%H:%M}"
+            )
+            for v in values
+            for d in [log_files.seconds_to_time(v)]
+        ]
+
+
+class PlotGrid(pg.GraphicsObject):
+    """Light lines at the numbered ticks, behind the data."""
+
+    def __init__(self, view, bottom, left, color):
+        super().__init__()
+        self.view, self.bottom, self.left = view, bottom, left
+        self.pen = pg.mkPen(color, width=1)  # one pixel at any zoom
+        self.setZValue(-100)
+        view.sigRangeChanged.connect(self._moved)
+        view.sigResized.connect(self._moved)
+
+    def _moved(self, *_):
+        self.prepareGeometryChange()
+        self.update()
+
+    def boundingRect(self):
+        return QtCore.QRectF(self.view.viewRect())
+
+    def paint(self, p, *_):
+        (x0, x1), (y0, y1) = self.view.viewRange()
+        p.setPen(self.pen)
+        for _, xs in self.bottom.tickValues(x0, x1, self.view.width())[:1]:
+            for x in xs:
+                p.drawLine(QtCore.QPointF(x, y0), QtCore.QPointF(x, y1))
+        for _, ys in self.left.tickValues(y0, y1, self.view.height())[:1]:
+            for y in ys:
+                p.drawLine(QtCore.QPointF(x0, y), QtCore.QPointF(x1, y))
