@@ -2,6 +2,10 @@
 
 Temperature and vacuum pressure monitoring for the QuEST lab at MSU/FRIB.
 
+## v0.2.15 — Unified neutral backgrounds
+
+The dashboard page, header, toolbar and plot cards use neutral grayscale surfaces in both themes. Data series and status accents remain unchanged.
+
 ## v0.2.14 — Neutral header
 
 Neutral grayscale header and toolbar surfaces in both themes; plot colors and status accents are unchanged.
