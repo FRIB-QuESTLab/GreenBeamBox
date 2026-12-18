@@ -1,5 +1,4 @@
-"""Axes in the style of a journal figure: a full frame with inward major and
-minor ticks on all four sides, numbers on the bottom and left, and a light grid."""
+"""Minimal axes and major gridlines for monitoring plots."""
 
 import math
 
@@ -14,10 +13,10 @@ from vacube.interface.shared_widgets import SUP
 class _Axis(pg.AxisItem):
     def __init__(self, side, ink):
         super().__init__(
-            side, pen=pg.mkPen(ink, width=1), textPen=ink, tickPen=pg.mkPen(ink, width=1)
+            side, pen=pg.mkPen(None), textPen=ink, tickPen=pg.mkPen(None)
         )
         self.setStyle(
-            tickLength=-7, maxTextLevel=0, tickAlpha=255, showValues=side in ("bottom", "left")
+            tickLength=0, maxTextLevel=0, tickAlpha=0, showValues=side in ("bottom", "left")
         )
         self.enableAutoSIPrefix(False)
         if side in ("top", "right"):

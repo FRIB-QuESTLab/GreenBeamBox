@@ -46,7 +46,7 @@ def build_stylesheet(c):
 QMainWindow, QDialog, QWidget#page {{ background: {c['page']}; }}
 QFrame#card {{ background: {c['header']}; border: 1px solid {c['line']}; border-radius: 4px; }}
 QLabel {{ background: transparent; }}
-QLabel#title {{ font-size: 28px; font-weight: 700; letter-spacing: 1px; }}
+QLabel#title {{ font-size: 19px; font-weight: 700; letter-spacing: 1px; }}
 QLabel#mode {{ font-size: 12px; font-weight: 600; color: {c['accent']}; }}
 QLabel#clock {{ font-size: 13px; font-family: "Consolas", "DejaVu Sans Mono"; color: {c['soft']}; }}
 QFrame#toolbar {{ background: {c['header']}; border: 1px solid {c['line']}; border-radius: 4px; }}
@@ -58,8 +58,8 @@ QLabel#reading-status[state="recent"] {{ color: {c['good']}; }}
 QLabel#reading-status[state="stale"] {{ color: {c['warn']}; }}
 QLabel#reading-status[state="unavailable"] {{ color: {c['idle']}; }}
 QLabel#unit {{ font-size: 11px; color: {c['soft']}; }}
-QLabel#instrument-name {{ font-size: 13px; font-weight: 650; }}
-QLabel#instrument-status {{ font-size: 12px; color: {c['soft']}; }}
+QLabel#instrument-name {{ font-size: 11px; font-weight: 650; }}
+QLabel#instrument-status {{ font-size: 10px; color: {c['soft']}; }}
 QLabel#h2 {{ font-size: 15px; font-weight: 600; }}
 QLabel#soft {{ color: {c['soft']}; }}
 QLabel#group {{ color: {c['soft']}; font-weight: 600; padding: 6px 8px 0 8px; }}
@@ -78,7 +78,7 @@ QLabel#banner {{ background: {c['warn']}; color: #191919; padding: 3px 10px; bor
 QLabel#tip {{ background: {c['card']}; border: 1px solid {c['line']}; border-radius: 4px; padding: 6px; }}
 QPushButton, QToolButton, QComboBox, QDateEdit, QLineEdit, QDoubleSpinBox {{
   background: {c['card']}; border: 1px solid {c['line']}; border-radius: 4px;
-  padding: 3px 9px; min-height: 18px; }}
+  padding: 2px 6px; min-height: 16px; }}
 QComboBox::drop-down, QDateEdit::drop-down {{ border: 0; width: 24px; }}
 QComboBox::down-arrow, QDateEdit::down-arrow {{ image: url("{_arrow(c)}"); width: 10px; height: 10px; }}
 QPushButton:hover, QToolButton:hover {{ background: {c['hover']}; }}
@@ -86,7 +86,7 @@ QPushButton:focus, QToolButton:focus, QLineEdit:focus, QDateEdit:focus, QComboBo
   border: 1px solid {c['accent']}; }}
 QPushButton:disabled, QLineEdit:disabled {{ color: {c['idle']}; }}
 QPushButton:checked {{ background: {c['accent']}; border-color: {c['accent']}; color: {c['page'] if c is DARK else "#ffffff"}; }}
-QPushButton#tab {{ font-weight: 600; padding: 4px 14px; border: 0; border-radius: 0;
+QPushButton#tab {{ font-weight: 600; padding: 2px 8px; border: 0; border-radius: 0;
   background: transparent; color: {c['soft']}; border-bottom: 2px solid transparent; }}
 QPushButton#tab:hover {{ color: {c['ink']}; }}
 QPushButton#tab:checked {{ color: {c['ink']}; border-bottom: 2px solid {c['accent']}; }}

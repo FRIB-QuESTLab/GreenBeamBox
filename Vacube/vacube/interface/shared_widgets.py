@@ -71,5 +71,5 @@ class Channel:
 
     def pen(self):
         return pg.mkPen(
-            self.color, width=2, style=QtCore.Qt.DashLine if self.dashed else QtCore.Qt.SolidLine
+            self.color, width=1.4, style=QtCore.Qt.DashLine if self.dashed else QtCore.Qt.SolidLine
         )

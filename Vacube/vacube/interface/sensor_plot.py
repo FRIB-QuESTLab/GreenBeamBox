@@ -54,7 +54,7 @@ class SensorPlot(QtWidgets.QFrame):
         if self.single:
             channel = channels[0]
             source = channel.instrument_definition
-            d = dot(channel.color, 7)
+            d = dot(colors[kind], 7)
             title_line.addWidget(d)
         name = label(title, "tilename")
         name.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
@@ -118,21 +118,21 @@ class SensorPlot(QtWidgets.QFrame):
         self.plot = p = InteractivePlot(axisItems=axes, background=colors["card"])
         item = p.getPlotItem()
         for side in axes:
-            item.showAxis(side)
+            item.showAxis(side, side in ("bottom", "left"))
         if big:
             axes["left"].setLabel(f"{plot_export.NAMES[kind]} ({self.unit})", color=ink)
         axes["left"].setWidth(72 if big else 48)
         if big:
             axes["bottom"].setLabel("Local time", color=ink)
-        item.layout.setContentsMargins(2, 4, 8, 4)
+        item.layout.setContentsMargins(1, 1, 5, 2)
         item.setMenuEnabled(False)
         item.hideButtons()
         item.setMouseEnabled(x=True, y=False)
         self.curves = [
-            (c, item.plot(pen=c.pen(), connect="finite", antialias=True)) for c in channels
+            (c, item.plot(pen=pg.mkPen(colors[kind], width=1.4) if self.single else c.pen(), connect="finite", antialias=True)) for c in channels
         ]
         self.dots = [
-            item.plot(pen=None, symbol="o", symbolSize=4, symbolPen=None, symbolBrush=c.color)
+            item.plot(pen=None, symbol="o", symbolSize=4, symbolPen=None, symbolBrush=colors[kind] if self.single else c.color)
             for c in channels
         ]
         self.line = Crosshair(p, colors["soft"])
@@ -141,6 +141,11 @@ class SensorPlot(QtWidgets.QFrame):
         self.view_box.addItem(
             PlotGrid(self.view_box, axes["bottom"], axes["left"], colors["grid"]), ignoreBounds=True
         )
+        self.shading = None
+        if self.single:
+            from vacube.interface.plot_shading import TrendShading
+            self.shading = TrendShading(self.view_box, self.curves[0][1], colors[kind])
+            self.view_box.addItem(self.shading, ignoreBounds=True)
         self.view_box.sigXRangeChanged.connect(self._x_changed)
         p.scene().sigMouseMoved.connect(self._mouse)
         p.left.connect(self._leave)
@@ -232,6 +237,8 @@ class SensorPlot(QtWidgets.QFrame):
             dots.setData(*plot_sampling.isolated_readings(t, y))
         self.view_box.setXRange(*x, padding=0)
         self._set_y(lo, hi)
+        if self.shading is not None:
+            self.shading.update()
         self._busy = False
         self.reset.setVisible(self.state.x is not None)
         self.empty.setText(
