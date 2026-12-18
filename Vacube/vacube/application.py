@@ -65,6 +65,10 @@ def main(argv=None):
 
     app = QtWidgets.QApplication(argv)
     app.setStyle("Fusion")
+    from vacube.interface.theme import font_family
+    font = QtGui.QFont(font_family())
+    font.setPixelSize(12)
+    app.setFont(font)
     icon = os.path.join(
         getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(__file__))), "assets", "vacube.ico"
     )

@@ -2,11 +2,18 @@
 
 Temperature and vacuum pressure monitoring for the QuEST lab at MSU/FRIB.
 
-## v0.2.0 — Monitoring interface preview
+## v0.2.2 — IBM Plex typography preview
 
 A compact scientific monitoring dashboard. The measurement commands and
 existing log format are unchanged. This preview is for evaluation, not
 yet a validated replacement for the existing lab software.
+
+## Typography
+
+Install IBM Plex Sans and IBM Plex Mono (Regular, Medium, SemiBold and Bold)
+from the official IBM Plex project: https://github.com/IBM/plex . Restart Vacube
+after installing. If the fonts are unavailable, Vacube uses installed system
+fonts instead. Publication exports retain their existing typography.
 
 ## Start here (Windows)
 

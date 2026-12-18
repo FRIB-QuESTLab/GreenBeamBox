@@ -40,15 +40,28 @@ def _arrow(c):
     return path.as_posix()
 
 
+def font_family(mono=False):
+    """Prefer installed IBM Plex fonts; retain a usable system fallback."""
+    from PySide6 import QtGui
+
+    candidates = ("IBM Plex Mono", "Consolas", "DejaVu Sans Mono") if mono else (
+        "IBM Plex Sans", "Segoe UI", "DejaVu Sans"
+    )
+    available = set(QtGui.QFontDatabase.families())
+    return next((name for name in candidates if name in available),
+                QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.FixedFont if mono else QtGui.QFontDatabase.GeneralFont).family())
+
+
 def build_stylesheet(c):
+    sans, mono = font_family(), font_family(mono=True)
     return f"""
-* {{ font-family: "Segoe UI", "Inter", sans-serif; font-size: 12px; color: {c['ink']}; }}
+* {{ font-family: "{sans}"; font-size: 12px; color: {c['ink']}; }}
 QMainWindow, QDialog, QWidget#page {{ background: {c['page']}; }}
 QFrame#card {{ background: {c['header']}; border: 1px solid {c['line']}; border-radius: 4px; }}
 QLabel {{ background: transparent; }}
 QLabel#title {{ font-size: 19px; font-weight: 700; letter-spacing: 1px; }}
 QLabel#mode {{ font-size: 12px; font-weight: 600; color: {c['accent']}; }}
-QLabel#clock {{ font-size: 13px; font-family: "Consolas", "DejaVu Sans Mono"; color: {c['soft']}; }}
+QLabel#clock {{ font-size: 13px; font-family: "{mono}"; color: {c['soft']}; }}
 QFrame#toolbar {{ background: {c['header']}; border: 1px solid {c['line']}; border-radius: 4px; }}
 QLabel#temp-heading {{ font-size: 16px; font-weight: 700; color: {c['temp']}; }}
 QLabel#pressure-heading {{ font-size: 16px; font-weight: 700; color: {c['pressure']}; }}
@@ -63,11 +76,11 @@ QLabel#instrument-status {{ font-size: 10px; color: {c['soft']}; }}
 QLabel#h2 {{ font-size: 15px; font-weight: 600; }}
 QLabel#soft {{ color: {c['soft']}; }}
 QLabel#group {{ color: {c['soft']}; font-weight: 600; padding: 6px 8px 0 8px; }}
-QLabel#value {{ font-size: 26px; font-weight: 650; font-family: "Segoe UI", "DejaVu Sans"; }}
+QLabel#value {{ font-size: 26px; font-weight: 500; font-family: "{mono}"; }}
 QLabel#value[kind="pressure"] {{ font-size: 23px; }}
 QLabel#value[stale="true"] {{ color: {c['soft']}; }}
 QLabel#value[unavailable="true"] {{ font-size: 18px; color: {c['soft']}; }}
-QLabel#bigvalue {{ font-size: 30px; font-weight: 600; }}
+QLabel#bigvalue {{ font-size: 30px; font-weight: 500; font-family: "{mono}"; }}
 QLabel#bigvalue[stale="true"] {{ color: {c['soft']}; font-weight: 400; }}
 QLabel#tilename {{ font-weight: 600; }}
 QLabel#problem {{ color: {c['bad']}; }}

@@ -4,10 +4,11 @@ import math
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6 import QtCore
+from PySide6 import QtCore, QtGui
 
 from vacube.data import log_files
 from vacube.interface.shared_widgets import SUP
+from vacube.interface.theme import font_family
 
 
 class _Axis(pg.AxisItem):
@@ -18,6 +19,9 @@ class _Axis(pg.AxisItem):
         self.setStyle(
             tickLength=0, maxTextLevel=0, tickAlpha=0, showValues=side in ("bottom", "left")
         )
+        font = QtGui.QFont(font_family())
+        font.setPixelSize(11)
+        self.setTickFont(font)
         self.enableAutoSIPrefix(False)
         if side in ("top", "right"):
             (self.setHeight if side == "top" else self.setWidth)(1)
