@@ -2,7 +2,7 @@
 
 Temperature and vacuum pressure monitoring for the QuEST lab at MSU/FRIB.
 
-## v0.2.6 — Editable channel names
+## v0.2.7 — Editable channel names
 
 Double-click a single channel title to rename it. Enter or leaving the field saves; Escape cancels. Fixed instrument/input identifiers remain visible. Names are local display aliases, not hardware settings.
 

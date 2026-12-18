@@ -109,9 +109,12 @@ class SensorPlot(QtWidgets.QFrame):
                 "lakeshore": "218", "ls331": "331", "xgs": "XGS",
                 "mks902b": "902B", "mks925": "925",
             }.get(source.instrument_id, source.label)
-            hardware = {"lakeshore": str(channel.channel_index + 1),
-                        "ls331": "AB"[channel.channel_index]}.get(
-                            source.instrument_id, source.names[channel.channel_index])
+            if source.instrument_id == "lakeshore":
+                hardware = str(channel.channel_index + 1)
+            elif source.instrument_id == "ls331":
+                hardware = "AB"[channel.channel_index]
+            else:
+                hardware = source.names[channel.channel_index]
             source_text = f"{short_source} · {hardware}"
             identifier = label(source_text, "sensor-source")
             identifier.setToolTip(
