@@ -171,6 +171,7 @@ class MainWindow(QtWidgets.QMainWindow):
             p.enlarge.connect(self.enlarge)
             p.zoomed.connect(self._load_days)
             p.limits_changed.connect(self._limits_changed)
+            p.renamed.connect(self.rename_channel)
             body.addWidget(p)
             self.panels.append(p)
         body.setSizes([1000] * len(self.panels))
@@ -212,7 +213,24 @@ class MainWindow(QtWidgets.QMainWindow):
         self.big = EnlargedPlot(tile, self)
         self.big.closed.connect(self._unlarge)
         self.big.limits_changed.connect(self._store)
+        self.big.tile.renamed.connect(self.rename_channel)
         self.refresh_status()
+
+    def rename_channel(self, channel, text):
+        channel.channel_settings["name"] = text
+        channel.name = text
+        tiles = [tile for panel in self.panels for tile in panel.tiles]
+        if self.big:
+            tiles.append(self.big.tile)
+        for tile in tiles:
+            if tile.single and tile.channels[0].key == channel.key:
+                tile.title = text
+                tile.name_widget.setText(text)
+            if hasattr(tile, "legend"):
+                for i, c in enumerate(tile.channels, 1):
+                    if c.key == channel.key:
+                        tile.legend.setItemText(i, text)
+        self._store()
 
     def _unlarge(self):
         self.big = None

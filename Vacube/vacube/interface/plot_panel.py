@@ -12,6 +12,7 @@ class PlotPanel(QtWidgets.QWidget):
     enlarge = QtCore.Signal(object)
     zoomed = QtCore.Signal()
     limits_changed = QtCore.Signal()
+    renamed = QtCore.Signal(object, str)
 
     def __init__(self, kind, title, channels, columns, colors, settings_data, states):
         super().__init__()
@@ -37,6 +38,7 @@ class PlotPanel(QtWidgets.QWidget):
             t = SensorPlot(channels, name, kind, colors, state, own, limits[kind])
             t.enlarge.connect(self.enlarge)
             t.zoomed.connect(self.zoomed)
+            t.renamed.connect(self.renamed)
             t.setParent(self)
             return t
 

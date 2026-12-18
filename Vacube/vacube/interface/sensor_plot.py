@@ -28,11 +28,51 @@ class PlotViewState:
         self.hidden = set()  # channel keys switched off in an "all" plot
 
 
+class EditableName(QtWidgets.QLineEdit):
+    """A plain label until double-clicked; no permanent input border."""
+    renamed = QtCore.Signal(str)
+
+    def __init__(self, text):
+        super().__init__(text)
+        self.setObjectName("tilename")
+        self.setFrame(False)
+        self.setStyleSheet("background: transparent; border: none; padding: 0; font-weight: 600;")
+        self.setReadOnly(True)
+        self.setToolTip("Double-click to rename this channel")
+        self.editingFinished.connect(self.finish)
+
+    def mouseDoubleClickEvent(self, event):
+        self.original = self.text()
+        self.setReadOnly(False)
+        self.selectAll()
+        event.accept()
+
+    def keyPressEvent(self, event):
+        if event.key() == QtCore.Qt.Key_Escape and not self.isReadOnly():
+            self.setText(self.original)
+            self.setReadOnly(True)
+            self.deselect()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def finish(self):
+        if self.isReadOnly():
+            return
+        text = self.text().strip() or self.original
+        self.setText(text)
+        self.setReadOnly(True)
+        self.deselect()
+        if text != self.original:
+            self.renamed.emit(text)
+
+
 class SensorPlot(QtWidgets.QFrame):
     """One plot with its own time zoom. Holds one channel, or all of a kind."""
 
     enlarge = QtCore.Signal(object)
     zoomed = QtCore.Signal()
+    renamed = QtCore.Signal(object, str)
 
     def __init__(self, channels, title, kind, colors, state, limits, fallback, big=False):
         super().__init__()
@@ -40,7 +80,7 @@ class SensorPlot(QtWidgets.QFrame):
         self.channels, self.title, self.kind = channels, title, kind
         self.colors, self.state, self.big = colors, state, big
         self.limits, self.fallback = limits, fallback
-        self.single = len(channels) == 1 and not title.startswith("All ")
+        self.single = len(channels) == 1 and limits is channels[0].channel_settings
         self.snapshot, self.shared_x, self._busy = None, (0, 1), False
         self.unit = channels[0].instrument_definition.unit
 
@@ -56,16 +96,23 @@ class SensorPlot(QtWidgets.QFrame):
             source = channel.instrument_definition
             d = dot(colors[kind], 7)
             title_line.addWidget(d)
-        name = label(title, "tilename")
+        name = EditableName(title) if self.single else label(title, "tilename")
+        self.name_widget = name
+        if self.single:
+            name.renamed.connect(lambda text: self.renamed.emit(channel, text))
         name.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
-        name.setToolTip(title)
+        if not self.single:
+            name.setToolTip(title)
         title_line.addWidget(name, 1)
         if self.single:
             short_source = {
                 "lakeshore": "218", "ls331": "331", "xgs": "XGS",
                 "mks902b": "902B", "mks925": "925",
             }.get(source.instrument_id, source.label)
-            source_text = channel.group or short_source
+            hardware = {"lakeshore": str(channel.channel_index + 1),
+                        "ls331": "AB"[channel.channel_index]}.get(
+                            source.instrument_id, source.names[channel.channel_index])
+            source_text = f"{short_source} · {hardware}"
             identifier = label(source_text, "sensor-source")
             identifier.setToolTip(
                 f"{source.label} · {source.names[channel.channel_index]}"
@@ -132,7 +179,7 @@ class SensorPlot(QtWidgets.QFrame):
             (c, item.plot(pen=pg.mkPen(colors[kind], width=1.4) if self.single else c.pen(), connect="finite", antialias=True)) for c in channels
         ]
         if not self.single and not big:
-            legend = QtWidgets.QComboBox()
+            legend = self.legend = QtWidgets.QComboBox()
             legend.setToolTip("Channel color key (does not change plotted channels)")
             legend.addItem("Key")
             legend.setSizeAdjustPolicy(QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
