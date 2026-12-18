@@ -327,7 +327,14 @@ def test_axis_ticks():
     from vacube.interface.plot_axes import TimeAxis, ValueAxis
 
     a = ValueAxis("left", "#000")
-    assert a.tickStrings(a.tickValues(0, 300, 200)[0][1], 1, 50)[:2] == ["0", "50"]
+    spacing, values = a.tickValues(0, 300, 200)[0]
+    assert spacing == 100
+    assert list(values) == [0, 100, 200, 300]
+    assert a.tickStrings(values, 1, spacing) == ["0", "100", "200", "300"]
+
+    spacing, values = a.tickValues(0, 300, 400)[0]
+    assert spacing == 50
+    assert list(values) == [0, 50, 100, 150, 200, 250, 300]
     assert len(a.tickValues(145, 195, 120)[0][1]) >= 4
     assert a.tickStrings([4.15, 4.2], 1, 0.05) == ["4.15", "4.20"]
     assert all(len(a.tickValues(v, v * 1.1, 80)[0][1]) >= 4 for v in (1.9, 4.2, 29.1, 35.9, 290))
