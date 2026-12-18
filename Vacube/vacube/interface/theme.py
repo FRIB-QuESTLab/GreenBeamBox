@@ -64,7 +64,7 @@ QLabel {{ background: transparent; }}
 QLabel#title {{ font-size: 19px; font-weight: 700; letter-spacing: 1px; }}
 QLabel#mode {{ font-size: 12px; font-weight: 600; color: {c['accent']}; }}
 QLabel#clock {{ font-size: 13px; font-family: "{mono}"; color: {c['soft']}; }}
-QFrame#toolbar {{ background: {c['header']}; border: 1px solid {c['header_line']}; border-radius: 4px; }}
+QFrame#toolbar {{ background: {c['header']}; border: 0; border-top: 1px solid {c['header_line']}; border-bottom: 1px solid {c['header_line']}; border-radius: 0; }}
 QLabel#temp-heading {{ font-size: 16px; font-weight: 700; color: {c['temp']}; }}
 QLabel#pressure-heading {{ font-size: 16px; font-weight: 700; color: {c['pressure']}; }}
 QLabel#sensor-source {{ font-size: 10px; color: {c['soft']}; }}

@@ -2,6 +2,10 @@
 
 Temperature and vacuum pressure monitoring for the QuEST lab at MSU/FRIB.
 
+## v0.2.17 — Edge-to-edge toolbar
+
+The navigation toolbar spans the window width with square edges and retained control padding. Dashboard colors are unchanged.
+
 ## v0.2.16 — Neutral header, original dashboard
 
 Both header rows retain neutral backgrounds; the original blue-gray dashboard palette is restored below the toolbar.
