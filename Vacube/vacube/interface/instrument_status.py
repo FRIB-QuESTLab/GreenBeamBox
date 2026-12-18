@@ -61,6 +61,9 @@ class InstrumentStatus(QtWidgets.QFrame):
                 color, text, btn, enabled = "warn", "Stopping…", "Stopping…", False
             else:
                 color, text = "bad", f"Reconnecting. {recording_worker.message}"
+            if recording_worker.unsaved:
+                color = "warn"
+                text = f"LOG WRITE ERROR · {len(recording_worker.unsaved)} held"
         elif recording_worker and recording_worker.message:
             color, text = "bad", recording_worker.message
         elif snapshot and self.instrument_definition.instrument_id in snapshot.errors:

@@ -38,10 +38,10 @@ class ValueAxis(_Axis):
         if not hi > lo:
             return []
         if not self.logMode:
-            rough = (hi - lo) / max(2, size / 42)
+            rough = (hi - lo) / max(4, size / 42)
             ten = 10.0 ** math.floor(math.log10(rough))
             m = next(m for m in (1, 2, 5, 10) if m * ten >= rough * 0.999)
-            while len(_multiples(lo, hi, m * ten)) < 2:  # one number gives no scale
+            while len(_multiples(lo, hi, m * ten)) < 4:  # keep four readable scale marks
                 m, ten = {10: (5, ten), 5: (2, ten), 2: (1, ten), 1: (5, ten / 10)}[m]
             return [
                 (m * ten, _multiples(lo, hi, m * ten)),
@@ -50,14 +50,19 @@ class ValueAxis(_Axis):
         a, b = math.ceil(lo - 1e-9), math.floor(hi + 1e-9)
         inner = [math.log10(m) + d for d in range(a - 1, b + 1) for m in range(2, 10)]
         inner = [v for v in inner if lo <= v <= hi]
-        step = max(1, math.ceil((b - a + 1) / max(2, size / 24)))
+        step = max(1, math.ceil((b - a + 1) / max(4, size / 24)))
         decades = [float(v) for v in range(a, b + 1) if v % step == 0]
-        if len(decades) >= 2:
+        if len(decades) >= 4:
             small = inner if step == 1 else [float(v) for v in range(a, b + 1)]
             return [(step, decades), (0, small)]
         # Under two decades: label 1-2-5 values as well.
         few = [math.log10(m) + d for d in range(a - 1, b + 1) for m in (1, 2, 5)]
-        return [(1, [v for v in few if lo <= v <= hi]), (0, inner)]
+        few = [v for v in few if lo <= v <= hi]
+        if len(few) >= 4:
+            return [(1, few), (0, inner)]
+        # For narrow pressure ranges, use evenly spaced log coordinates.
+        # Labels below convert these back to actual pressure values.
+        return [((hi - lo) / 5, list(np.linspace(lo, hi, 6)[1:-1])), (0, inner)]
 
     def tickStrings(self, values, scale, spacing):
         if not self.logMode:
@@ -66,8 +71,12 @@ class ValueAxis(_Axis):
         out = []
         for v in values:
             e = math.floor(v + 1e-6)
-            m, power = round(10 ** (v - e)), f"10{str(e).translate(SUP)}"
-            out.append(power if m == 1 else f"{m}×{power}")
+            m = 10 ** (v - e)
+            if math.isclose(m, 1, rel_tol=1e-5):
+                m = 1.0
+            digits = max(3, 2 - math.floor(math.log10(max(abs(spacing), 1e-12))))
+            power = f"10{str(e).translate(SUP)}"
+            out.append(power if m == 1 else f"{m:.{digits}g}×{power}")
         return out
 
 

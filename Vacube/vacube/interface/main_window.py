@@ -63,9 +63,12 @@ class MainWindow(QtWidgets.QMainWindow):
         header.setContentsMargins(2, 0, 2, 0)
         header.addWidget(label("VACUBE", "title"))
         header.addSpacing(12)
-        self.mode_text = label("", "mode")
+        self.mode_text = label("", "banner" if self.demo else "mode")
         header.addWidget(self.mode_text)
         self.range_text = label("", "soft")
+        self.destination = label("", "soft")
+        self.destination.setWordWrap(False)
+        self.destination.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
         header.addWidget(self.range_text)
         header.addSpacing(16)
         self.clock_text = label("", "clock")
@@ -129,7 +132,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.back.setObjectName("primary")
         self.back.clicked.connect(lambda: self.go_live(self.span))
         bar.addWidget(self.back)
-        bar.addStretch()
+        bar.addWidget(self.destination, 1)
         prev, nxt = QtWidgets.QToolButton(text="‹"), QtWidgets.QToolButton(text="›")
         prev.setToolTip("Previous day with data")
         nxt.setToolTip("Next day with data")
@@ -352,6 +355,11 @@ class MainWindow(QtWidgets.QMainWindow):
             "VIEW ONLY" if self.settings_data["view_only"] else "MONITOR"
         )
         self.mode_text.setText(mode)
+        root = self.settings_data["log_root"]
+        confirmed = root == self.settings_data.get("confirmed_log_root")
+        destination = ("Simulated logs: " if self.demo else "Logs: " if confirmed else "Unconfirmed logs: ") + root
+        self.destination.setToolTip(destination)
+        self.destination.setText(self.destination.fontMetrics().elidedText(destination, QtCore.Qt.ElideMiddle, max(40, self.destination.width())))
         self.range_text.setText("LIVE WINDOW" if self.follow else "HISTORICAL VIEW")
         self.clock_text.setText(datetime.datetime.now().strftime("%H:%M:%S"))
 
@@ -394,6 +402,14 @@ class MainWindow(QtWidgets.QMainWindow):
                     f"Choose the port for the {configuration.SOURCES[instrument_id].label} in Settings first.",
                 )
                 return
+            if not self.demo:
+                if self.settings_data["view_only"]:
+                    QtWidgets.QMessageBox.warning(self, "View only", "Disable view-only mode before recording.")
+                    return
+                problem = configuration.recording_folder_problem(self.settings_data, instrument_id)
+                if problem:
+                    QtWidgets.QMessageBox.warning(self, "Recording blocked", problem)
+                    return
             folder = configuration.folder(self.settings_data, instrument_id)
             if self.demo:
                 folder = configuration.folder({"log_root": self.demo_root}, instrument_id)
@@ -412,6 +428,8 @@ class MainWindow(QtWidgets.QMainWindow):
                     / configuration.SOURCES[instrument_id].subdir
                 ),
             )
+            if not self.demo:
+                recording_worker.required_root = self.settings_data["log_root"]
             self.recorders[instrument_id] = recording_worker
             recording_worker.start()
         self.stopped_at[instrument_id] = log_files.current_time_seconds()

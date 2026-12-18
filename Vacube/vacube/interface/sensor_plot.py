@@ -124,13 +124,29 @@ class SensorPlot(QtWidgets.QFrame):
         axes["left"].setWidth(72 if big else 48)
         if big:
             axes["bottom"].setLabel("Local time", color=ink)
-        item.layout.setContentsMargins(1, 1, 5, 2)
+        item.layout.setContentsMargins(1, 9, 5, 3)
         item.setMenuEnabled(False)
         item.hideButtons()
         item.setMouseEnabled(x=True, y=False)
         self.curves = [
             (c, item.plot(pen=pg.mkPen(colors[kind], width=1.4) if self.single else c.pen(), connect="finite", antialias=True)) for c in channels
         ]
+        if not self.single and not big:
+            legend = QtWidgets.QComboBox()
+            legend.setToolTip("Channel color key (does not change plotted channels)")
+            legend.addItem("Key")
+            legend.setSizeAdjustPolicy(QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            legend.setMinimumContentsLength(3)
+            for channel in channels:
+                pix = QtGui.QPixmap(18, 10)
+                pix.fill(QtCore.Qt.transparent)
+                painter = QtGui.QPainter(pix)
+                painter.setPen(channel.pen())
+                painter.drawLine(0, 5, 18, 5)
+                painter.end()
+                legend.addItem(QtGui.QIcon(pix), channel.name)
+            legend.activated.connect(lambda _: legend.setCurrentIndex(0))
+            title_line.addWidget(legend)
         self.dots = [
             item.plot(pen=None, symbol="o", symbolSize=4, symbolPen=None, symbolBrush=colors[kind] if self.single else c.color)
             for c in channels
@@ -142,7 +158,7 @@ class SensorPlot(QtWidgets.QFrame):
             PlotGrid(self.view_box, axes["bottom"], axes["left"], colors["grid"]), ignoreBounds=True
         )
         self.shading = None
-        if self.single:
+        if self.single and kind == "temp":
             from vacube.interface.plot_shading import TrendShading
             self.shading = TrendShading(self.view_box, self.curves[0][1], colors[kind])
             self.view_box.addItem(self.shading, ignoreBounds=True)

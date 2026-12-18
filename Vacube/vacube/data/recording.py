@@ -49,6 +49,7 @@ class MeasurementRecorder:
         self.state, self.message, self.notes = self.STOPPED, "", {}
         self.unsaved = []  # (file name, line) waiting for the folder
         self.rescued = None
+        self.required_root = None  # real recording sets this to the confirmed root
         self._stop = threading.Event()
         self._thread = None
 
@@ -155,6 +156,8 @@ class MeasurementRecorder:
         if not self.unsaved:
             return
         try:
+            if self.required_root is not None and not os.path.isdir(self.required_root):
+                raise OSError(f"Confirmed log root unavailable: {self.required_root}")
             self._write(self.folder)
         except OSError as e:
             log.warning("%s: cannot write to %s: %s", self.instrument_id, self.folder, e)

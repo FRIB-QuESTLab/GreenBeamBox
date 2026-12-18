@@ -2,6 +2,14 @@
 
 Temperature and vacuum pressure monitoring for the QuEST lab at MSU/FRIB.
 
+## v0.2.5 — Recording safety and usability
+
+Real recording requires explicit confirmation of an existing writable log root in Settings, including for previously saved settings. Demo remains isolated. The toolbar identifies the destination; combined plots have a color key, pressure plots are line-only, and demo mode has a prominent warning. Existing emergency recovery of unsaved readings remains enabled and reported.
+
+## v0.2.4 — Denser Y-axis labels
+
+Y axes target at least four major scale marks, including narrow pressure ranges.
+
 ## v0.2.3 — Time range sliders
 
 A compact scientific monitoring dashboard. The measurement commands and

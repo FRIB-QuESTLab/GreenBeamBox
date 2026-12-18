@@ -45,7 +45,11 @@ class SettingsDialog(QtWidgets.QDialog):
         h.addWidget(self.root, 1)
         h.addWidget(browse)
         form.addRow("Log folder", h)
-        locked = [self.root, browse]
+        self.confirm_root = QtWidgets.QCheckBox("Confirm this folder as the recording destination")
+        self.confirm_root.setChecked(bool(self.root.text()) and self.root.text() == self.settings_data.get("confirmed_log_root"))
+        self.root.textChanged.connect(lambda: self.confirm_root.setChecked(False))
+        form.addRow("", self.confirm_root)
+        locked = [self.root, browse, self.confirm_root]
         ports = [(p.device, p.description) for p in list_ports.comports()]
         self.inst = {}
         for instrument_id, s in self.settings_data["instruments"].items():
@@ -72,7 +76,7 @@ class SettingsDialog(QtWidgets.QDialog):
         for w in locked:
             w.setDisabled(busy)
         if demo:
-            for w in (self.root, browse):
+            for w in (self.root, browse, self.confirm_root):
                 w.setDisabled(True)
                 w.setToolTip("Locked in demo mode, so simulated readings never reach real logs")
         self.view_only = QtWidgets.QCheckBox(
@@ -175,6 +179,7 @@ class SettingsDialog(QtWidgets.QDialog):
             }
         self.settings_data["channels"] = new
         self.settings_data["log_root"] = self.root.text().strip()
+        self.settings_data["confirmed_log_root"] = self.root.text().strip() if self.confirm_root.isChecked() else ""
         self.settings_data["view_only"] = self.view_only.isChecked()
         self.settings_data["start_on_open"] = self.auto.isChecked()
         self.settings_data["theme"] = "dark" if self.dark.isChecked() else "light"

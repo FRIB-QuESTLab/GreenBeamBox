@@ -327,13 +327,18 @@ def test_axis_ticks():
     from vacube.interface.plot_axes import TimeAxis, ValueAxis
 
     a = ValueAxis("left", "#000")
-    assert a.tickStrings(a.tickValues(0, 300, 200)[0][1], 1, 100)[:2] == ["0", "100"]
+    assert a.tickStrings(a.tickValues(0, 300, 200)[0][1], 1, 50)[:2] == ["0", "50"]
+    assert len(a.tickValues(145, 195, 120)[0][1]) >= 4
     assert a.tickStrings([4.15, 4.2], 1, 0.05) == ["4.15", "4.20"]
-    assert all(len(a.tickValues(v, v * 1.1, 80)[0][1]) >= 2 for v in (1.9, 4.2, 29.1, 35.9, 290))
+    assert all(len(a.tickValues(v, v * 1.1, 80)[0][1]) >= 4 for v in (1.9, 4.2, 29.1, 35.9, 290))
     a.setLogMode(y=True)
     major, minor = a.tickValues(-7.2, -3.1, 200)
     assert a.tickStrings(major[1], 1, 1) == ["10⁻⁷", "10⁻⁶", "10⁻⁵", "10⁻⁴"]
     assert len(minor[1]) > 25
+    for lo, hi in [(-7.2, -6.1), (-7.2, -7.1)]:
+        spacing, values = a.tickValues(lo, hi, 120)[0]
+        assert len(values) >= 4
+        assert len(set(a.tickStrings(values, 1, spacing))) == len(values)
     assert a.tickStrings([np.log10(5e-5)], 1, 1) == ["5×10⁻⁵"]
     t = TimeAxis("bottom", "#000")
     assert t.tickStrings(t.tickValues(0, 86400, 400)[0][1], 1, 21600)[:2] == ["Jan 1", "06:00"]

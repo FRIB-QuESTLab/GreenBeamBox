@@ -4,6 +4,7 @@ import copy
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 LOG_ROOT = str(Path.home() / "VacubeData")
@@ -109,6 +110,7 @@ def default_settings():
     return {
         "version": 2,
         "log_root": LOG_ROOT,
+        "confirmed_log_root": "",
         "instruments": {
             s.instrument_id: {"port": s.port, "interval": s.interval}
             for s in SOURCES.values()
@@ -175,3 +177,21 @@ def save(settings_data, path=None):
 
 def folder(settings_data, instrument_id):
     return os.path.join(settings_data["log_root"], SOURCES[instrument_id].subdir)
+
+
+def recording_folder_problem(settings_data, instrument_id):
+    """Require an explicitly confirmed absolute destination before acquisition."""
+    root = settings_data.get("log_root", "")
+    if not root or root != settings_data.get("confirmed_log_root"):
+        return "Confirm the recording folder in Settings first."
+    path = Path(root)
+    if not path.is_absolute() or not path.is_dir():
+        return f"Recording folder is unavailable: {root}"
+    try:
+        target = Path(folder(settings_data, instrument_id))
+        target.mkdir(exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=target):
+            pass
+    except OSError as exc:
+        return f"Cannot write to {target}: {exc}"
+    return ""
