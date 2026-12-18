@@ -2,6 +2,10 @@
 
 Temperature and vacuum pressure monitoring for the QuEST lab at MSU/FRIB.
 
+## v0.2.10 — Splash refinement
+
+Use Start_Monitor.vbs or Start_Demo.vbs for a console-free launch. The splash captures and softly blurs the desktop behind the vector logo. The capture is static and is not saved. The batch launchers remain available for diagnostics.
+
 ## v0.2.9 — Transparent vector startup and widget parenting
 
 Laser transitions use a 33 ms repaint timer. Plot labels and recording buttons are parented before visibility changes to avoid stray top-level windows.
@@ -42,7 +46,7 @@ fonts instead. Publication exports retain their existing typography.
 ## Start here (Windows)
 
 1. Extract the entire ZIP. Open the extracted **Vacube** folder.
-2. Double-click **Start_Demo.bat**. It uses simulated data, not the instruments.
+2. Double-click **Start_Demo.vbs**. It uses simulated data, not the instruments.
 3. If the demo does not open, run **Setup_Windows.bat** once, then try again.
    Python 3.10 or newer must be installed.
 
