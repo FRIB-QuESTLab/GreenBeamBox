@@ -18,22 +18,24 @@ class StartupSplash(QtWidgets.QWidget):
             from PIL import Image, ImageFilter
             img = shot.toImage().convertToFormat(QtGui.QImage.Format_RGBA8888)
             pixels = Image.frombytes("RGBA", (img.width(), img.height()), bytes(img.bits()), "raw", "RGBA", img.bytesPerLine())
-            pixels = pixels.filter(ImageFilter.GaussianBlur(7 * shot.devicePixelRatio()))
-            pixels = Image.blend(pixels, Image.new("RGBA", pixels.size, (245, 249, 250, 255)), 0.25)
+            pixels = pixels.filter(ImageFilter.GaussianBlur(6 * shot.devicePixelRatio()))
+            pixels = Image.blend(pixels, Image.new("RGBA", pixels.size, (245, 249, 250, 255)), 0.12)
+            # Raised-cosine feather: zero slope at both ends of each transition.
+            # A broad fade avoids a visible rectangular patch on the desktop.
+            from PIL import ImageChops
+            w, h = pixels.size
+            def opacity(i, size, fraction):
+                t = min(1.0, min(i, size - 1 - i) / max(1, size * fraction))
+                return round(255 * (0.5 - 0.5 * math.cos(math.pi * t)))
+            mx = Image.new("L", (w, 1))
+            mx.putdata([opacity(i, w, 0.23) for i in range(w)])
+            my = Image.new("L", (1, h))
+            my.putdata([opacity(i, h, 0.36) for i in range(h)])
+            pixels.putalpha(ImageChops.multiply(mx.resize((w, h)), my.resize((w, h))))
             raw = pixels.tobytes()
-            blurred = QtGui.QImage(raw, pixels.width, pixels.height, pixels.width * 4, QtGui.QImage.Format_RGBA8888).copy()
-            self.backdrop = QtGui.QPixmap.fromImage(blurred).scaled(self.size(), QtCore.Qt.IgnoreAspectRatio, QtCore.Qt.SmoothTransformation)
-            self.backdrop.setDevicePixelRatio(1)
-            # Feather all four edges, leaving no visible rectangular frame.
-            painter = QtGui.QPainter(self.backdrop)
-            painter.setCompositionMode(QtGui.QPainter.CompositionMode_DestinationIn)
-            for horizontal in (True, False):
-                length = self.width() if horizontal else self.height()
-                gradient = QtGui.QLinearGradient(0, 0, length if horizontal else 0, 0 if horizontal else length)
-                for stop, alpha in ((0, 0), (0.06, 255), (0.94, 255), (1, 0)):
-                    gradient.setColorAt(stop, QtGui.QColor(255, 255, 255, alpha))
-                painter.fillRect(self.rect(), gradient)
-            painter.end()
+            blurred = QtGui.QImage(raw, w, h, w * 4, QtGui.QImage.Format_RGBA8888).copy()
+            self.backdrop = QtGui.QPixmap.fromImage(blurred)
+            self.backdrop.setDevicePixelRatio(shot.devicePixelRatio())
         self.progress = 0.0
         self.status = 'Starting Vacube'
         self.animation = QtCore.QVariantAnimation(self)
@@ -77,8 +79,14 @@ class StartupSplash(QtWidgets.QWidget):
             p.setPen(pen)
             p.drawLine(QtCore.QPointF(x1,y1), QtCore.QPointF(x2,y2))
         def path(points, color, width=4):
-            for a,b in zip(points, points[1:]):
-                line(*a,*b,color,width)
+            outline = QtGui.QPainterPath(QtCore.QPointF(*points[0]))
+            for point in points[1:]:
+                outline.lineTo(*point)
+            pen = QtGui.QPen(color, width)
+            pen.setCapStyle(QtCore.Qt.FlatCap)
+            pen.setJoinStyle(QtCore.Qt.MiterJoin)
+            p.setPen(pen)
+            p.drawPath(outline)
         p.setPen(QtGui.QPen(navy,5))
         p.setBrush(QtCore.Qt.NoBrush)
         p.drawEllipse(QtCore.QRectF(83,45,82,82))
@@ -87,18 +95,20 @@ class StartupSplash(QtWidgets.QWidget):
         u = QtGui.QPainterPath(QtCore.QPointF(181,69))
         u.lineTo(181,105); u.cubicTo(181,139,229,139,229,105); u.lineTo(229,69)
         p.setPen(QtGui.QPen(navy,5)); p.drawPath(u)
-        for y,end in ((48,308),(88,292),(130,330)):
+        for y,end in ((48,308),(88,292)):
             line(254,y,end,y,teal,5)
         s = QtGui.QPainterPath(QtCore.QPointF(367,54))
-        s.cubicTo(344,39,315,47,320,66); s.cubicTo(325,83,369,87,369,108); s.cubicTo(369,126,350,130,330,130)
+        s.cubicTo(344,39,315,47,320,66); s.cubicTo(325,83,369,87,369,108); s.cubicTo(369,126,350,130,330,130); s.lineTo(254,130)
         p.setPen(QtGui.QPen(teal,5)); p.drawPath(s)
         line(382,48,448,48,teal,5); line(415,48,415,130,teal,5)
         path([(467,48),(467,130),(511,130)],navy,5)
-        path([(516,130),(554,48),(592,130)],navy,5)
-        b = QtGui.QPainterPath(QtCore.QPointF(602,48)); b.lineTo(638,48)
-        b.cubicTo(678,48,678,88,638,88); b.lineTo(613,88); b.lineTo(638,88)
-        b.cubicTo(682,88,682,130,638,130); b.lineTo(592,130)
-        p.setPen(QtGui.QPen(navy,5)); p.drawPath(b)
+        b = QtGui.QPainterPath(QtCore.QPointF(516,130))
+        b.lineTo(554,48); b.lineTo(592,130); b.lineTo(638,130)
+        b.cubicTo(682,130,682,88,638,88)
+        b.lineTo(613,88); b.lineTo(638,88)
+        b.cubicTo(678,88,678,48,638,48); b.lineTo(602,48)
+        pen = QtGui.QPen(navy,5); pen.setJoinStyle(QtCore.Qt.MiterJoin)
+        p.setPen(pen); p.drawPath(b)
         p.setPen(QtCore.Qt.NoPen); p.setBrush(navy)
         p.drawPolygon(QtGui.QPolygonF([QtCore.QPointF(x,y) for x,y in [(40,146),(155,146),(143,183),(28,183)]]))
         f=QtGui.QFont('Segoe UI'); f.setPixelSize(27); f.setBold(True); f.setItalic(True)

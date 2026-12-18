@@ -2,6 +2,10 @@
 
 Temperature and vacuum pressure monitoring for the QuEST lab at MSU/FRIB.
 
+## v0.2.11 — Splash polish
+
+Broad cosine-feathered backdrop and continuous vector paths at lettering corners.
+
 ## v0.2.10 — Splash refinement
 
 Use Start_Monitor.vbs or Start_Demo.vbs for a console-free launch. The splash captures and softly blurs the desktop behind the vector logo. The capture is static and is not saved. The batch launchers remain available for diagnostics.
