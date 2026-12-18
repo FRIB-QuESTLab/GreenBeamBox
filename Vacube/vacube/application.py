@@ -74,7 +74,7 @@ def main(argv=None):
     app.setWindowIcon(QtGui.QIcon(icon))
     from vacube.interface.startup import StartupSplash
     splash = StartupSplash()
-    splash.show()
+    splash.reveal()
     splash.advance(0.12, "Loading interface")
     from vacube.interface.main_window import MainWindow
     splash.advance(0.35, "Loading settings and data")
@@ -93,7 +93,6 @@ def main(argv=None):
         splash.advance(0.65, "Building dashboard")
         win = MainWindow(settings_data)
     splash.advance(1.0, "Ready")
-    win.showMaximized()
     splash.finish(win)
     if demo:
         win.record_all()

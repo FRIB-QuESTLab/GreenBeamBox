@@ -62,9 +62,44 @@ class StartupSplash(QtWidgets.QWidget):
         self.animation.finished.disconnect(loop.quit)
         self.update()
 
+    def _fade(self, duration, update_opacity):
+        """Ease between visibility states while Qt continues painting."""
+        fade = QtCore.QVariantAnimation(self)
+        fade.setStartValue(0.0)
+        fade.setEndValue(1.0)
+        fade.setDuration(duration)
+        fade.setEasingCurve(QtCore.QEasingCurve.InOutSine)
+        fade.valueChanged.connect(update_opacity)
+        loop = QtCore.QEventLoop()
+        fade.finished.connect(loop.quit)
+        update_opacity(0.0)
+        fade.start()
+        loop.exec(QtCore.QEventLoop.ExcludeUserInputEvents)
+        update_opacity(1.0)
+        fade.deleteLater()
+
+    def reveal(self):
+        self.setWindowOpacity(0.0)
+        self.show()
+        self._fade(320, self.setWindowOpacity)
+
     def finish(self, window):
+        """Crossfade the completed logo into the already-built dashboard."""
         self.timer.stop()
+        self.repaint()  # Display the completed laser and starburst first.
+        window.setWindowOpacity(0.0)
+        window.showMaximized()
+        self.raise_()
+
+        def crossfade(value):
+            window.setWindowOpacity(float(value))
+            self.setWindowOpacity(1.0 - float(value))
+
+        self._fade(480, crossfade)
+        window.setWindowOpacity(1.0)
         self.close()
+        window.raise_()
+        window.activateWindow()
 
     def paintEvent(self, event):
         p = QtGui.QPainter(self)
