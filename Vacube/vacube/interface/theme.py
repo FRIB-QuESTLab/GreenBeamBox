@@ -103,6 +103,10 @@ QPushButton#tab {{ font-weight: 600; padding: 2px 8px; border: 0; border-radius:
   background: transparent; color: {c['soft']}; border-bottom: 2px solid transparent; }}
 QPushButton#tab:hover {{ color: {c['ink']}; }}
 QPushButton#tab:checked {{ color: {c['ink']}; border-bottom: 2px solid {c['accent']}; }}
+QLabel#span-value {{ color: {c['soft']}; }}
+QLabel#span-value[active="true"] {{ color: {c['accent']}; font-weight: 700; }}
+QSlider::groove:horizontal {{ height: 4px; background: {c['line']}; border-radius: 2px; }}
+QSlider::handle:horizontal {{ background: {c['accent']}; width: 12px; margin: -4px 0; border-radius: 6px; }}
 QSplitter::handle:hover {{ background: {c['grid']}; }}
 QPushButton#small {{ padding: 0 6px; min-height: 16px; font-size: 11px; }}
 QPushButton#chip:checked {{ background: {c['card']}; color: {c['ink']}; border-color: {c['line']}; }}

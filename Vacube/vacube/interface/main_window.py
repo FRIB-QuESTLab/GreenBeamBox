@@ -18,7 +18,6 @@ from vacube.interface.shared_widgets import Channel, label
 from vacube.interface.instrument_status import InstrumentStatus
 
 VIEWS = [("Temperature", "temp"), ("Pressure", "pressure"), ("Split screen", "split")]
-SPANS = [("1 h", 3600), ("6 h", 6 * 3600), ("24 h", 86400), ("7 days", 7 * 86400)]
 
 
 class MainWindow(QtWidgets.QMainWindow):
@@ -104,17 +103,33 @@ class MainWindow(QtWidgets.QMainWindow):
             self.tabs.addButton(b, k)
             bar.addWidget(b)
         bar.addSpacing(5)
-        bar.addWidget(label("Trend", "soft"))
-        self.span_group = QtWidgets.QButtonGroup(self)
-        self.span_group.setExclusive(False)
-        for text, secs in SPANS:
-            b = QtWidgets.QPushButton(text)
-            b.setCheckable(True)
-            b.clicked.connect(lambda _=0, s=secs: self.go_live(s))
-            self.span_group.addButton(b, secs)
-            bar.addWidget(b)
-        bar.addSpacing(5)
-        bar.addWidget(label("History", "soft"))
+        self.span_sliders = {}
+        self.span_labels = {}
+        for unit, low, high, seconds in (("h", 1, 24, 3600), ("d", 2, 7, 86400)):
+            slider = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+            slider.setRange(low, high)
+            slider.setSingleStep(1)
+            slider.setPageStep(1)
+            slider.setTracking(False)
+            slider.setFixedWidth(110)
+            slider.setAccessibleName("Hours" if unit == "h" else "Days")
+            slider.setToolTip(f"Show the last {low}–{high} {unit} of data")
+            slider.setValue(max(low, min(high, self.span // seconds)))
+            value = label("", "span-value")
+            value.setMinimumWidth(34)
+            self.span_sliders[unit] = slider
+            self.span_labels[unit] = value
+            slider.sliderMoved.connect(lambda n, u=unit: self.span_labels[u].setText(f"{n} {u}"))
+            slider.valueChanged.connect(lambda n, k=seconds: self.go_live(n * k))
+            # Clicking/releasing an unchanged thumb also selects that range.
+            slider.sliderReleased.connect(lambda u=unit, k=seconds: self._select_span(u, k))
+            bar.addWidget(slider)
+            bar.addWidget(value)
+        self.back = QtWidgets.QPushButton("Back to live")
+        self.back.setObjectName("primary")
+        self.back.clicked.connect(lambda: self.go_live(self.span))
+        bar.addWidget(self.back)
+        bar.addStretch()
         prev, nxt = QtWidgets.QToolButton(text="‹"), QtWidgets.QToolButton(text="›")
         prev.setToolTip("Previous day with data")
         nxt.setToolTip("Next day with data")
@@ -130,12 +145,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.date.editingFinished.connect(self._date_typed)
         for w in (prev, self.date, nxt):
             bar.addWidget(w)
-        self.back = QtWidgets.QPushButton("Back to live")
-        self.back.setObjectName("primary")
-        self.back.clicked.connect(lambda: self.go_live(self.span))
-        bar.addSpacing(8)
-        bar.addWidget(self.back)
-        bar.addStretch()
         v.addWidget(toolbar)
 
         channels = [
@@ -221,9 +230,22 @@ class MainWindow(QtWidgets.QMainWindow):
         self.redraw()
 
     # ---- time range ----
+    def _select_span(self, unit, seconds):
+        span = self.span_sliders[unit].value() * seconds
+        if not self.follow or span != self.span:
+            self.go_live(span)
+
     def _mark(self):
-        for b in self.span_group.buttons():
-            b.setChecked(self.follow and self.span_group.id(b) == self.span)
+        for unit, seconds in (("h", 3600), ("d", 86400)):
+            slider = self.span_sliders[unit]
+            active = self.follow and ((self.span <= 86400) == (unit == "h"))
+            if active:
+                with QtCore.QSignalBlocker(slider):
+                    slider.setValue(self.span // seconds)
+            self.span_labels[unit].setText(f"{slider.value()} {unit}")
+            self.span_labels[unit].setProperty("active", active)
+            self.span_labels[unit].style().unpolish(self.span_labels[unit])
+            self.span_labels[unit].style().polish(self.span_labels[unit])
         self.back.setVisible(not self.follow)
         self._update_header()
 

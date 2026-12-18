@@ -2,11 +2,15 @@
 
 Temperature and vacuum pressure monitoring for the QuEST lab at MSU/FRIB.
 
-## v0.2.2 — IBM Plex typography preview
+## v0.2.3 — Time range sliders
 
 A compact scientific monitoring dashboard. The measurement commands and
 existing log format are unchanged. This preview is for evaluation, not
 yet a validated replacement for the existing lab software.
+
+The hour slider selects 1–24 hours; the day slider selects 2–7 days.
+Moving either selects a live window ending now. The date picker opens a
+historical calendar day. Back to live restores the last live duration.
 
 ## Typography
 
