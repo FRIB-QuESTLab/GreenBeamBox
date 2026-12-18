@@ -52,6 +52,7 @@ class EnlargedPlot(QtWidgets.QWidget):
             source.limits,
             source.fallback,
             big=True,
+            parent=self.card,
         )
         self.tile.setObjectName("plain")
         self.tile.zoomed.connect(source.draw)

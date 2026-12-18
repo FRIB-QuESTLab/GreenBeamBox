@@ -52,7 +52,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.big.finish()
         c = self.colors = theme.get(self.settings_data["theme"])
         QtWidgets.QApplication.instance().setStyleSheet(theme.build_stylesheet(c))
-        page = QtWidgets.QWidget()
+        page = QtWidgets.QWidget(self)
         page.setObjectName("page")
         v = QtWidgets.QVBoxLayout(page)
         v.setContentsMargins(8, 4, 8, 6)
@@ -167,7 +167,7 @@ class MainWindow(QtWidgets.QMainWindow):
             ]
             if not mine:
                 continue
-            p = PlotPanel(kind, title, mine, 3, c, self.settings_data, self.states)
+            p = PlotPanel(kind, title, mine, 3, c, self.settings_data, self.states, parent=body)
             p.enlarge.connect(self.enlarge)
             p.zoomed.connect(self._load_days)
             p.limits_changed.connect(self._limits_changed)

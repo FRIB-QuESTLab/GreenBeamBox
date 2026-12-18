@@ -23,7 +23,7 @@ class InstrumentStatus(QtWidgets.QFrame):
         self.text = label("", "instrument-status")
         self.text.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
         self.full = ""
-        self.button = QtWidgets.QPushButton("Record")
+        self.button = QtWidgets.QPushButton("Record", self)
         self.button.setObjectName("small")
         self.button.setVisible(not settings_data["view_only"])
         self.button.clicked.connect(lambda: self.clicked.emit(instrument_definition.instrument_id))

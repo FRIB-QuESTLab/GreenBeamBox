@@ -2,6 +2,10 @@
 
 Temperature and vacuum pressure monitoring for the QuEST lab at MSU/FRIB.
 
+## v0.2.9 — Transparent vector startup and widget parenting
+
+Laser transitions use a 33 ms repaint timer. Plot labels and recording buttons are parented before visibility changes to avoid stray top-level windows.
+
 ## v0.2.8 — Startup splash
 
 QuEST-inspired wordmark and stage-based laser progress at startup only.

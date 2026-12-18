@@ -1,64 +1,89 @@
-"""Startup-only QuEST lab splash, with a laser showing initialization stages."""
+"""Transparent, resolution-independent startup logo and laser animation."""
+import math
 from PySide6 import QtCore, QtGui, QtWidgets
 
 
-class StartupSplash(QtWidgets.QSplashScreen):
+class StartupSplash(QtWidgets.QWidget):
     def __init__(self):
-        super().__init__(QtGui.QPixmap(720, 260))
+        super().__init__(None, QtCore.Qt.SplashScreen | QtCore.Qt.FramelessWindowHint | QtCore.Qt.WindowStaysOnTopHint)
+        self.setAttribute(QtCore.Qt.WA_TranslucentBackground)
+        self.resize(840, 300)
+        self.move(QtGui.QGuiApplication.primaryScreen().availableGeometry().center() - self.rect().center())
         self.progress = 0.0
-        self.status = "Starting Vacube"
-        self.setWindowFlag(QtCore.Qt.WindowStaysOnTopHint)
-        self.advance(0.0, self.status)
+        self.status = 'Starting Vacube'
+        self.animation = QtCore.QVariantAnimation(self)
+        self.animation.setEasingCurve(QtCore.QEasingCurve.InOutSine)
+        self.animation.valueChanged.connect(self._frame)
+        self.timer = QtCore.QTimer(self, interval=33, timerType=QtCore.Qt.PreciseTimer)
+        self.timer.timeout.connect(self.update)
+        self.timer.start()
+
+    def _frame(self, value):
+        self.progress = float(value)
 
     def advance(self, progress, status):
-        self.progress, self.status = progress, status
-        image = QtGui.QPixmap(720, 260)
-        image.fill(QtGui.QColor('#ffffff'))
-        p = QtGui.QPainter(image)
-        p.setRenderHint(QtGui.QPainter.Antialiasing)
+        self.status = status
+        self.animation.stop()
+        self.animation.setStartValue(self.progress)
+        self.animation.setEndValue(float(progress))
+        self.animation.setDuration(260)
+        # A local event loop allows the beam to animate between real stages.
+        loop = QtCore.QEventLoop()
+        self.animation.finished.connect(loop.quit)
+        self.animation.start()
+        loop.exec(QtCore.QEventLoop.ExcludeUserInputEvents)
+        self.animation.finished.disconnect(loop.quit)
+        self.update()
+
+    def finish(self, window):
+        self.timer.stop()
+        self.close()
+
+    def paintEvent(self, event):
+        p = QtGui.QPainter(self)
+        p.setRenderHints(QtGui.QPainter.Antialiasing | QtGui.QPainter.TextAntialiasing)
+        p.scale(self.width()/720, self.height()/260)
         navy, teal, red = map(QtGui.QColor, ('#183747', '#86b9bd', '#d54b40'))
-        def line(x1, y1, x2, y2, color, width=4):
-            p.setPen(QtGui.QPen(color, width))
+        def line(x1,y1,x2,y2,color,width=4):
+            pen = QtGui.QPen(color, width)
+            pen.setCapStyle(QtCore.Qt.FlatCap)
+            p.setPen(pen)
             p.drawLine(QtCore.QPointF(x1,y1), QtCore.QPointF(x2,y2))
-        # Reconstruct the original wordmark as clean geometry, not a notebook photo.
-        p.setPen(QtGui.QPen(navy, 5))
+        def path(points, color, width=4):
+            for a,b in zip(points, points[1:]):
+                line(*a,*b,color,width)
+        p.setPen(QtGui.QPen(navy,5))
         p.setBrush(QtCore.Qt.NoBrush)
-        p.drawEllipse(QtCore.QRectF(82, 47, 80, 80))
-        line(122, 100, 122, 145, navy, 5)
-        p.setFont(QtGui.QFont('Segoe UI Light', 56))
-        p.setPen(navy)
-        p.drawText(170, 127, 'u')
-        for y, end in ((53, 300), (88, 285), (123, 300)):
-            line(245, y, end, y, teal, 5)
-        p.setPen(teal)
-        p.drawText(305, 127, 'ST')
-        p.setPen(navy)
-        p.drawText(425, 127, 'LAB')
-        p.setPen(QtCore.Qt.NoPen)
-        p.setBrush(navy)
-        p.drawPolygon(QtGui.QPolygonF([QtCore.QPointF(40,146),QtCore.QPointF(155,146),QtCore.QPointF(143,183),QtCore.QPointF(28,183)]))
-        p.setPen(QtGui.QColor('white'))
-        p.setFont(QtGui.QFont('Segoe UI', 21, QtGui.QFont.Bold, True))
-        p.drawText(48, 174, 'WU')
-        for x in (119,129,139):
-            line(x,150,x-10,179,teal,3)
-        # Horizontal beam then upward reflection. Progress is stage-based.
-        x0, x1, y0, y1 = 149, 565, 165, 108
-        distance = progress * (x1-x0+y0-y1)
-        line(x0,y0,x1,y0,QtGui.QColor('#e8eeee'),2)
-        line(x1,y0,x1,y1,QtGui.QColor('#e8eeee'),2)
+        p.drawEllipse(QtCore.QRectF(83,45,82,82))
+        line(124,100,124,145,navy,5)
+        # Geometric lettering follows the original logo, without a raster image.
+        u = QtGui.QPainterPath(QtCore.QPointF(181,69))
+        u.lineTo(181,105); u.cubicTo(181,139,229,139,229,105); u.lineTo(229,69)
+        p.setPen(QtGui.QPen(navy,5)); p.drawPath(u)
+        for y,end in ((48,308),(88,292),(128,308)):
+            line(254,y,end,y,teal,5)
+        s = QtGui.QPainterPath(QtCore.QPointF(367,54))
+        s.cubicTo(323,30,306,77,345,87); s.cubicTo(391,100,374,135,321,126)
+        p.setPen(QtGui.QPen(teal,5)); p.drawPath(s)
+        line(382,48,448,48,teal,5); line(415,48,415,130,teal,5)
+        path([(467,48),(467,130),(511,130)],navy,5)
+        path([(516,130),(554,48),(592,130)],navy,5)
+        b = QtGui.QPainterPath(QtCore.QPointF(602,48)); b.lineTo(638,48)
+        b.cubicTo(678,48,678,88,638,88); b.lineTo(613,88); b.lineTo(638,88)
+        b.cubicTo(682,88,682,130,638,130); b.lineTo(595,130)
+        p.setPen(QtGui.QPen(navy,5)); p.drawPath(b)
+        p.setPen(QtCore.Qt.NoPen); p.setBrush(navy)
+        p.drawPolygon(QtGui.QPolygonF([QtCore.QPointF(x,y) for x,y in [(40,146),(155,146),(143,183),(28,183)]]))
+        f=QtGui.QFont('Segoe UI'); f.setPixelSize(27); f.setBold(True); f.setItalic(True)
+        p.setFont(f); p.setPen(QtGui.QColor('white')); p.drawText(48,174,'WU')
+        for x in (119,129,139): line(x,150,x-10,179,teal,3)
+        x0,x1,y0,y1=149,554,165,108
+        distance=self.progress*(x1-x0+y0-y1)
         line(x0,y0,min(x1,x0+distance),y0,red,3)
-        if distance > x1-x0:
-            line(x1,y0,x1,max(y1,y0-(distance-(x1-x0))),red,3)
-        line(554,177,579,152,navy,10)
-        line(554,177,579,152,teal,6)
-        if progress >= 1:
-            for dx,dy in ((15,0),(0,15),(10,10),(10,-10)):
-                line(x1-dx,y1-dy,x1+dx,y1+dy,red,1)
-        p.setPen(navy)
-        p.setFont(QtGui.QFont('Segoe UI', 11))
-        p.drawText(QtCore.QRect(0,205,720,30), QtCore.Qt.AlignCenter, status)
+        if distance>x1-x0: line(x1,y0,x1,max(y1,y0-distance+x1-x0),red,3)
+        line(543,176,568,151,navy,10); line(543,176,568,151,teal,6)
+        if self.progress>=0.999:
+            for i in range(16):
+                a=i*math.pi/8; r=20 if i%2==0 else 12
+                line(x1,y1,x1+r*math.cos(a),y1+r*math.sin(a),red,1.3)
         p.end()
-        self.setPixmap(image)
-        self.repaint()
-        QtWidgets.QApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)

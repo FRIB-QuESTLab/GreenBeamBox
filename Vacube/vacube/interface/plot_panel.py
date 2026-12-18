@@ -14,8 +14,8 @@ class PlotPanel(QtWidgets.QWidget):
     limits_changed = QtCore.Signal()
     renamed = QtCore.Signal(object, str)
 
-    def __init__(self, kind, title, channels, columns, colors, settings_data, states):
-        super().__init__()
+    def __init__(self, kind, title, channels, columns, colors, settings_data, states, parent=None):
+        super().__init__(parent)
         self.kind, self.columns = kind, columns
         limits = settings_data["limits"]
         self.box = AxisLimitControls(limits[kind], lambda: kind == "pressure", "Y axis, all plots")
@@ -35,11 +35,10 @@ class PlotPanel(QtWidgets.QWidget):
 
         def make(channels, name, key, own):
             state = states.setdefault(key, PlotViewState(kind == "pressure"))
-            t = SensorPlot(channels, name, kind, colors, state, own, limits[kind])
+            t = SensorPlot(channels, name, kind, colors, state, own, limits[kind], parent=self)
             t.enlarge.connect(self.enlarge)
             t.zoomed.connect(self.zoomed)
             t.renamed.connect(self.renamed)
-            t.setParent(self)
             return t
 
         names = list(dict.fromkeys(c.group for c in channels))

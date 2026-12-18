@@ -74,8 +74,8 @@ class SensorPlot(QtWidgets.QFrame):
     zoomed = QtCore.Signal()
     renamed = QtCore.Signal(object, str)
 
-    def __init__(self, channels, title, kind, colors, state, limits, fallback, big=False):
-        super().__init__()
+    def __init__(self, channels, title, kind, colors, state, limits, fallback, big=False, parent=None):
+        super().__init__(parent)
         self.setObjectName("tile")
         self.channels, self.title, self.kind = channels, title, kind
         self.colors, self.state, self.big = colors, state, big
@@ -124,6 +124,7 @@ class SensorPlot(QtWidgets.QFrame):
             title_line.addWidget(identifier)
 
         self.reading_status = label("NO DATA", "reading-status")
+        self.reading_status.setParent(self)
         self.reading_status.setVisible(self.single)
         title_line.addWidget(self.reading_status)
         self.reset = QtWidgets.QPushButton("Reset")
@@ -138,9 +139,11 @@ class SensorPlot(QtWidgets.QFrame):
         reading_line.setSpacing(4)
         self.value = label("–", "bigvalue" if big else "value")
         self.value.setProperty("kind", kind)
+        self.value.setParent(self)
         self.value.setVisible(self.single)
         reading_line.addWidget(self.value)
         self.unit_label = label(self.unit, "unit")
+        self.unit_label.setParent(self)
         self.unit_label.setVisible(self.single)
         reading_line.addWidget(self.unit_label, 0, QtCore.Qt.AlignVCenter)
         reading_line.addStretch()
