@@ -21,9 +21,16 @@ class PlotPanel(QtWidgets.QWidget):
         self.box.changed.connect(self.limits_changed)
         head = QtWidgets.QHBoxLayout()
         head.setContentsMargins(4, 0, 4, 0)
-        head.addWidget(label(title, "h2"))
+        head.addWidget(label(title, "temp-heading" if kind == "temp" else "pressure-heading"))
+        head.addWidget(label("K" if kind == "temp" else "Torr · log", "soft"))
         head.addStretch()
-        head.addWidget(self.box)
+        # Keep detailed scale adjustments available but out of the live view.
+        self.scale_button = QtWidgets.QPushButton("Y limits")
+        self.scale_button.setCheckable(True)
+        self.scale_button.setToolTip("Set the shared vertical axis limits")
+        head.addWidget(self.scale_button)
+        self.scale_button.toggled.connect(self.box.setVisible)
+        self.box.hide()
 
         def make(channels, name, key, own):
             state = states.setdefault(key, PlotViewState(kind == "pressure"))
@@ -44,6 +51,7 @@ class PlotPanel(QtWidgets.QWidget):
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(6)
         v.addLayout(head)
+        v.addWidget(self.box, alignment=QtCore.Qt.AlignRight)
         v.addLayout(self.grid, 1)
         self.shown = None
         self.arrange(None)

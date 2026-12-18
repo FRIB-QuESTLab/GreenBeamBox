@@ -44,36 +44,73 @@ class SensorPlot(QtWidgets.QFrame):
         self.snapshot, self.shared_x, self._busy = None, (0, 1), False
         self.unit = channels[0].instrument_definition.unit
 
-        head = QtWidgets.QHBoxLayout()
-        head.setContentsMargins(10, 5, 10, 0)
-        head.setSpacing(6)
+        # Each tile has a consistent reading area above its independent trend.
+        # The shorter source identifier is useful even when channels are renamed.
+        head = QtWidgets.QVBoxLayout()
+        head.setContentsMargins(9, 5, 9, 1)
+        head.setSpacing(1)
+        title_line = QtWidgets.QHBoxLayout()
+        title_line.setSpacing(5)
         if self.single:
-            d = dot(channels[0].color, 10)
-            if channels[0].dashed:
-                d.setStyleSheet(f"background:{channels[0].color}; border-radius:2px;")
-            head.addWidget(d)
-        head.addWidget(label(title, "tilename"))
-        if self.single and channels[0].group:
-            head.addWidget(label(channels[0].group, "soft"))
-        head.addStretch()
-        self.reset = QtWidgets.QPushButton("Reset zoom")
-        self.reset.setObjectName("small")
-        self.reset.clicked.connect(self.reset_zoom)
-        keep = self.reset.sizePolicy()
-        keep.setRetainSizeWhenHidden(False)
-        self.reset.setSizePolicy(keep)
-        head.addWidget(self.reset)
-        self.latest = label("latest", "soft")
-        self.latest.setToolTip("The current reading, not one from the dates on this plot")
-        self.latest.hide()
-        head.addWidget(self.latest)
-        self.value = label("–", "bigvalue" if big else "value")
-        self.value.setVisible(self.single)
-        head.addWidget(self.value)
-        unit = label(self.unit, "soft")
-        head.addWidget(unit)
+            channel = channels[0]
+            source = channel.instrument_definition
+            d = dot(channel.color, 7)
+            title_line.addWidget(d)
+        name = label(title, "tilename")
+        name.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
+        name.setToolTip(title)
+        title_line.addWidget(name, 1)
+        if self.single:
+            short_source = {
+                "lakeshore": "218", "ls331": "331", "xgs": "XGS",
+                "mks902b": "902B", "mks925": "925",
+            }.get(source.instrument_id, source.label)
+            source_text = channel.group or short_source
+            identifier = label(source_text, "sensor-source")
+            identifier.setToolTip(
+                f"{source.label} · {source.names[channel.channel_index]}"
+                + (f" · {channel.group}" if channel.group else "")
+            )
+            title_line.addWidget(identifier)
 
-        ink = colors["ink"]
+        self.reading_status = label("NO DATA", "reading-status")
+        self.reading_status.setVisible(self.single)
+        title_line.addWidget(self.reading_status)
+        self.reset = QtWidgets.QPushButton("Reset")
+        self.reset.setObjectName("small")
+        self.reset.setToolTip("Reset this plot's time range")
+        self.reset.clicked.connect(self.reset_zoom)
+        title_line.addWidget(self.reset)
+        self.reset.hide()
+        head.addLayout(title_line)
+
+        reading_line = QtWidgets.QHBoxLayout()
+        reading_line.setSpacing(4)
+        self.value = label("–", "bigvalue" if big else "value")
+        self.value.setProperty("kind", kind)
+        self.value.setVisible(self.single)
+        reading_line.addWidget(self.value)
+        self.unit_label = label(self.unit, "unit")
+        self.unit_label.setVisible(self.single)
+        reading_line.addWidget(self.unit_label, 0, QtCore.Qt.AlignVCenter)
+        reading_line.addStretch()
+        self.latest = label("LATEST", "sensor-source")
+        self.latest.setToolTip("Current reading, not a value from the historical plot")
+        self.latest.hide()
+        reading_line.addWidget(self.latest)
+        if self.single:
+            head.addLayout(reading_line)
+        else:
+            # A combined plot is for comparison, not a single numeric reading.
+            self.value.hide()
+            self.unit_label.hide()
+            self.latest.hide()
+            self.reading_status.hide()
+            head.addLayout(reading_line)
+            head.addWidget(label(f"Comparison · {self.unit}", "sensor-source"))
+            head.addStretch()
+
+        ink = colors["ink"] if big else colors["soft"]
         axes = {
             side: (TimeAxis if side in ("bottom", "top") else ValueAxis)(side, ink)
             for side in ("bottom", "top", "left", "right")
@@ -82,15 +119,12 @@ class SensorPlot(QtWidgets.QFrame):
         item = p.getPlotItem()
         for side in axes:
             item.showAxis(side)
-        symbol = "T" if kind == "temp" else "P"
-        axes["left"].setLabel(
-            f"{plot_export.NAMES[kind]} ({self.unit})" if big else f"<i>{symbol}</i> ({self.unit})",
-            color=ink,
-        )
-        axes["left"].setWidth(72 if big else 62)
+        if big:
+            axes["left"].setLabel(f"{plot_export.NAMES[kind]} ({self.unit})", color=ink)
+        axes["left"].setWidth(72 if big else 48)
         if big:
             axes["bottom"].setLabel("Local time", color=ink)
-        item.layout.setContentsMargins(2, 6, 14, 4)
+        item.layout.setContentsMargins(2, 4, 8, 4)
         item.setMenuEnabled(False)
         item.hideButtons()
         item.setMouseEnabled(x=True, y=False)
@@ -319,16 +353,34 @@ class SensorPlot(QtWidgets.QFrame):
             else None
         )
         text, stale = "–", True
+        self.latest.hide()
+        age = None
         if note:
             text = WORDS.get(note, note)
         elif got:
             t, values, step = got
             text = format_reading(values[channel.channel_index], self.kind)
-            stale = log_files.current_time_seconds() - t > max(3 * step, 90)
+            age = log_files.current_time_seconds() - t
+            stale = age > max(3 * step, 90)
             self.latest.setVisible(text != "–" and not self.x[0] <= t <= self.x[1] + 2 * step)
+        unavailable = bool(note) or text == "–"
         self.value.setText(text)
-        flag = "true" if stale else "false"
-        if self.value.property("stale") != flag:
-            self.value.setProperty("stale", flag)
-            self.value.style().unpolish(self.value)
-            self.value.style().polish(self.value)
+        self.unit_label.setVisible(not unavailable)
+        status = "unavailable" if unavailable else "stale" if stale else "recent"
+        self.reading_status.setText(
+            {"unavailable": "NO DATA", "stale": "STALE", "recent": "RECENT"}[status]
+        )
+        self.reading_status.setToolTip(
+            f"Last sample: {max(0, int(age))} seconds ago" if age is not None
+            else "No valid recent measurement"
+        )
+        # Recent only describes sample age, never whether a value is safe.
+        for widget, prop, value in (
+            (self.value, "stale", "true" if stale else "false"),
+            (self.value, "unavailable", "true" if unavailable else "false"),
+            (self.reading_status, "state", status),
+        ):
+            if widget.property(prop) != value:
+                widget.setProperty(prop, value)
+                widget.style().unpolish(widget)
+                widget.style().polish(widget)

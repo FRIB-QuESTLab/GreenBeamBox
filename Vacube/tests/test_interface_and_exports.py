@@ -39,6 +39,7 @@ def win(app, tmp_path, monkeypatch):
     settings_data = configuration.default_settings()
     settings_data["log_root"] = str(tmp_path / "logs")
     settings_data["view"] = "split"
+    settings_data["view_only"] = False
     for s in settings_data["instruments"].values():
         s["interval"] = 1
     old = datetime.datetime.now() - datetime.timedelta(days=40)
@@ -395,3 +396,36 @@ def test_csv_keeps_readings_that_share_a_second(tmp_path):
     )
     rows = (tmp_path / "a.csv").read_text("utf-8-sig").splitlines()[1:]
     assert [r.split(",", 1)[1] for r in rows] == ["1.0,5.0", "2.0,6.0", "3.0,", "4.0,"]
+
+
+def test_monitor_status_and_controls(app, win):
+    from types import SimpleNamespace
+
+    tile = win.panels[0].shown[0]
+    now = log_files.current_time_seconds()
+    tile.snapshot = SimpleNamespace(latest={"lakeshore": (now, [4.2] * 8, 30)})
+    tile.update_value({})
+    assert tile.reading_status.text() == "RECENT"
+    assert tile.value.text() == "4.200"
+    tile.snapshot.latest["lakeshore"] = (now - 400, [4.2] * 8, 30)
+    tile.update_value({})
+    assert tile.reading_status.text() == "STALE"
+    tile.snapshot.latest["lakeshore"] = (now, [float("nan")] * 8, 30)
+    tile.update_value({})
+    assert tile.reading_status.text() == "NO DATA"
+    assert tile.unit_label.isHidden()
+    panel = win.panels[0]
+    assert panel.box.isHidden()
+    click(panel.scale_button)
+    assert panel.box.isVisible()
+    click(panel.scale_button)
+    assert panel.box.isHidden()
+    assert "SIMULATED" in win.mode_text.text()
+
+
+def test_fresh_install_defaults_to_passive_monitoring():
+    settings = configuration.default_settings()
+    assert settings["view_only"]
+    assert not settings["start_on_open"]
+    assert all(not item["port"] for item in settings["instruments"].values())
+    assert settings["view"] == "split"

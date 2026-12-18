@@ -14,9 +14,8 @@ logs/
 data_logs/
 demo_logs/
 VacubeData/
-
-# Development environment
 .env
 .env.*
 .vscode/
 .idea/
+# Development environment

@@ -56,14 +56,28 @@ class MainWindow(QtWidgets.QMainWindow):
         page = QtWidgets.QWidget()
         page.setObjectName("page")
         v = QtWidgets.QVBoxLayout(page)
-        v.setContentsMargins(10, 8, 10, 10)
-        v.setSpacing(8)
-        if self.demo:
-            v.addWidget(
-                label(
-                    "Demo mode: these readings are simulated, not from the instruments.", "banner"
-                )
-            )
+        v.setContentsMargins(12, 8, 12, 10)
+        v.setSpacing(9)
+        # The header identifies the mode at a glance; no simulated value
+        # can be mistaken for a physical instrument reading.
+        header = QtWidgets.QHBoxLayout()
+        header.setContentsMargins(2, 0, 2, 0)
+        header.addWidget(label("VACUBE", "title"))
+        header.addSpacing(12)
+        self.mode_text = label("", "mode")
+        header.addWidget(self.mode_text)
+        header.addStretch()
+        self.range_text = label("", "soft")
+        header.addWidget(self.range_text)
+        header.addSpacing(16)
+        self.clock_text = label("", "clock")
+        header.addWidget(self.clock_text)
+        for text, fn in (("Log folder", self.open_folder), ("Settings", self.settings)):
+            button = QtWidgets.QPushButton(text)
+            button.clicked.connect(fn)
+            header.addWidget(button)
+        v.addLayout(header)
+        self._update_header()
 
         line = QtWidgets.QHBoxLayout()
         line.setSpacing(6)
@@ -75,8 +89,11 @@ class MainWindow(QtWidgets.QMainWindow):
             line.addWidget(card, 1)
         v.addLayout(line)
 
-        bar = QtWidgets.QHBoxLayout()
-        bar.setSpacing(6)
+        toolbar = QtWidgets.QFrame()
+        toolbar.setObjectName("toolbar")
+        bar = QtWidgets.QHBoxLayout(toolbar)
+        bar.setContentsMargins(8, 4, 8, 4)
+        bar.setSpacing(5)
         self.tabs = QtWidgets.QButtonGroup(self)
         for k, (text, view) in enumerate(VIEWS):
             b = QtWidgets.QPushButton(text)
@@ -88,8 +105,8 @@ class MainWindow(QtWidgets.QMainWindow):
             b.clicked.connect(lambda _=0, v=view: self.set_view(v))
             self.tabs.addButton(b, k)
             bar.addWidget(b)
-        bar.addSpacing(20)
-        bar.addWidget(label("Show last", "soft"))
+        bar.addSpacing(12)
+        bar.addWidget(label("Trend", "soft"))
         self.span_group = QtWidgets.QButtonGroup(self)
         self.span_group.setExclusive(False)
         for text, secs in SPANS:
@@ -99,7 +116,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.span_group.addButton(b, secs)
             bar.addWidget(b)
         bar.addSpacing(12)
-        bar.addWidget(label("or one day", "soft"))
+        bar.addWidget(label("History", "soft"))
         prev, nxt = QtWidgets.QToolButton(text="‹"), QtWidgets.QToolButton(text="›")
         prev.setToolTip("Previous day with data")
         nxt.setToolTip("Next day with data")
@@ -121,11 +138,7 @@ class MainWindow(QtWidgets.QMainWindow):
         bar.addSpacing(8)
         bar.addWidget(self.back)
         bar.addStretch()
-        for text, fn in (("Open log folder", self.open_folder), ("Settings", self.settings)):
-            b = QtWidgets.QPushButton(text)
-            b.clicked.connect(fn)
-            bar.addWidget(b)
-        v.addLayout(bar)
+        v.addWidget(toolbar)
 
         channels = [
             Channel(s, i, self.settings_data, c)
@@ -133,7 +146,7 @@ class MainWindow(QtWidgets.QMainWindow):
             for i in range(s.n)
         ]
         body = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
-        body.setHandleWidth(14)
+        body.setHandleWidth(12)
         body.setChildrenCollapsible(False)
         self.panels = []
         for kind, title in (("temp", "Temperatures"), ("pressure", "Pressures")):
@@ -214,6 +227,7 @@ class MainWindow(QtWidgets.QMainWindow):
         for b in self.span_group.buttons():
             b.setChecked(self.follow and self.span_group.id(b) == self.span)
         self.back.setVisible(not self.follow)
+        self._update_header()
 
     def _set_shared(self, lo, hi):
         """Choosing a range at the top applies to every plot."""
@@ -312,7 +326,17 @@ class MainWindow(QtWidgets.QMainWindow):
             for d in days:
                 cal.setDateTextFormat(QtCore.QDate(d.year, d.month, d.day), bold)
 
+    def _update_header(self):
+        """Display operating mode separately from the plotted date range."""
+        mode = "DEMO · SIMULATED" if self.demo else (
+            "VIEW ONLY" if self.settings_data["view_only"] else "MONITOR"
+        )
+        self.mode_text.setText(mode)
+        self.range_text.setText("LIVE WINDOW" if self.follow else "HISTORICAL VIEW")
+        self.clock_text.setText(datetime.datetime.now().strftime("%H:%M:%S"))
+
     def tick(self):
+        self._update_header()
         if self.follow:
             now = log_files.current_time_seconds()
             # Redraw only when the window has moved by about a pixel.

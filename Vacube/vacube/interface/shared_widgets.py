@@ -5,7 +5,7 @@ import math
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from vacube.interface.theme import LIGHT
+from vacube.interface.theme import PRINT_SERIES
 
 SUP = str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")
 
@@ -65,7 +65,7 @@ class Channel:
             instrument_definition.instrument_id, i
         )  # 331 reuses 1-2, dashed
         self.color = colors["series"][slot]
-        self.print_color = LIGHT["series"][slot]
+        self.print_color = PRINT_SERIES[slot]
         self.dashed = instrument_definition.instrument_id not in ("lakeshore", "xgs")
         self.on = self.channel_settings["show"]
 

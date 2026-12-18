@@ -13,26 +13,30 @@ class InstrumentStatus(QtWidgets.QFrame):
 
     def __init__(self, instrument_definition, colors, settings_data):
         super().__init__()
-        self.setObjectName("tile")
+        self.setObjectName("card")
         self.instrument_definition, self.colors, self.settings_data = (
             instrument_definition,
             colors,
             settings_data,
         )
         self.dot = dot(colors["idle"], 10)
-        self.text = label("", "soft")
+        self.text = label("", "instrument-status")
         self.text.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
         self.full = ""
         self.button = QtWidgets.QPushButton("Record")
         self.button.setVisible(not settings_data["view_only"])
         self.button.clicked.connect(lambda: self.clicked.emit(instrument_definition.instrument_id))
-        h = QtWidgets.QHBoxLayout(self)
-        h.setContentsMargins(10, 4, 4, 4)
-        h.setSpacing(8)
-        h.addWidget(self.dot)
-        h.addWidget(label(instrument_definition.label, "tilename"))
-        h.addWidget(self.text, 1)
-        h.addWidget(self.button)
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.setContentsMargins(10, 6, 8, 6)
+        layout.setSpacing(3)
+        top = QtWidgets.QHBoxLayout()
+        top.setSpacing(8)
+        top.addWidget(self.dot)
+        top.addWidget(label(instrument_definition.label, "instrument-name"))
+        top.addStretch()
+        top.addWidget(self.button)
+        layout.addLayout(top)
+        layout.addWidget(self.text)
 
     def refresh(self, recording_worker, snapshot, elsewhere):
         latest = snapshot.latest.get(self.instrument_definition.instrument_id) if snapshot else None

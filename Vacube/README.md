@@ -2,8 +2,11 @@
 
 Temperature and vacuum pressure monitoring for the QuEST lab at MSU/FRIB.
 
-This release reorganizes GreenBeamMonitor V4 into a more readable project.
-Its interface, measurement commands and existing log format are retained.
+## v0.2.0 — Monitoring interface preview
+
+A compact scientific monitoring dashboard. The measurement commands and
+existing log format are unchanged. This preview is for evaluation, not
+yet a validated replacement for the existing lab software.
 
 ## Start here (Windows)
 
@@ -28,7 +31,13 @@ OneDrive. Nothing needs to be installed into the global Python environment.
 
 ### Using the monitor
 
-- Choose Temperature, Pressure or Split screen. Each channel has its own plot.
+- The default split screen shows all channels at once; choose Temperature or
+  Pressure for a larger view of that kind.
+- Each sensor tile shows its current reading, source, and recent/stale/no-data
+  state. **Recent describes sample age, not a safe operating condition.**
+- Use Y limits to reveal the optional shared scaling controls. The combined
+  plots remain available for comparison.
+- Dark and light themes can be selected in Settings.
 - Scroll to zoom or drag to move through time. Double-click to enlarge a plot.
   Press Esc to close the enlarged plot.
 - The top time controls change the range for all plots.
@@ -39,8 +48,8 @@ OneDrive. Nothing needs to be installed into the global Python environment.
 
 Use demo mode first. Coordinate hardware testing with the lab team.
 Close any other software using the same serial ports. Select the actual
-log folder and confirm COM ports in Settings. The default COM ports are
-COM6 (218) and COM8 (XGS-600); the 331 port is not yet known.
+log folder and confirm COM ports in Settings. Ports are unassigned on a fresh installation. The monitor defaults to view-only.
+Choose the correct ports and log folder in Settings before enabling recording.
 The 331 driver assumes serial communication at 9600 baud.
 
 Compare readings to the instruments' front panels before relying on the app.
@@ -57,6 +66,7 @@ The app is a monitor and logger, not an interlock or safety controller.
 Daily text log names and columns are unchanged from V4. Demo logs are isolated
 in the Vacube application data folder and regenerated on each demo launch.
 Settings, crash logs and rescued readings live in `%APPDATA%\Vacube`.
+If you previously configured Vacube, your saved settings take precedence over new defaults.
 If you previously configured GreenBeamMonitor, recheck your settings here;
 they are not automatically migrated.
 

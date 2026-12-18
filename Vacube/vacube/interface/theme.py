@@ -1,36 +1,22 @@
 """Colours and styling. Series colours are a colour-blind-checked set."""
 
+# Preserve the colors used for publication exports in the previous release.
+PRINT_SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
+
 LIGHT = dict(
-    page="#f9f9f9",
-    card="#ffffff",
-    ink="#191919",
-    soft="#666666",
-    grid="#e7e7e7",
-    line="#c2c2c2",
-    accent="#257de0",
-    hover="#eef4fc",
-    good="#0aac23",
-    warn="#fbb315",
-    bad="#dc3c3d",
-    idle="#9c9c9c",
-    series=["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"],
+    page="#e8edf1", card="#fdfefe", ink="#192b39", soft="#536778",
+    grid="#e0e8ee", line="#c5d0d9", accent="#176780", hover="#e0edf2",
+    good="#237c65", warn="#9b650c", bad="#b43245", idle="#8293a0",
+    header="#dce5eb", temp="#176780", pressure="#98621c",
+    series=["#156e9c", "#bd682d", "#008970", "#a37b08", "#b54f84", "#258047", "#7662bb", "#ca4950"],
 )
 DARK = dict(
-    page="#0b0b0b",
-    card="#191919",
-    ink="#efefef",
-    soft="#9c9c9c",
-    grid="#303030",
-    line="#474747",
-    accent="#338ced",
-    hover="#23303f",
-    good="#0aac23",
-    warn="#fbb315",
-    bad="#dc3c3d",
-    idle="#666666",
-    series=["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"],
+    page="#111a23", card="#1a2632", ink="#eef4f8", soft="#9bafbe",
+    grid="#293a48", line="#344958", accent="#65c7dc", hover="#263a49",
+    good="#72d5a9", warn="#f5c26c", bad="#ff8991", idle="#718596",
+    header="#15212b", temp="#65c7dc", pressure="#f0b76a",
+    series=["#67c9e4", "#ecad69", "#78d3ad", "#e4c86d", "#df96c2", "#9bdc75", "#b8a4ee", "#f28d91"],
 )
-
 
 def get(name):
     return DARK if name == "dark" else LIGHT
@@ -56,27 +42,42 @@ def _arrow(c):
 
 def build_stylesheet(c):
     return f"""
-* {{ font-family: "Segoe UI", "Inter", sans-serif; font-size: 13px; color: {c['ink']}; }}
+* {{ font-family: "Segoe UI", "Inter", sans-serif; font-size: 12px; color: {c['ink']}; }}
 QMainWindow, QDialog, QWidget#page {{ background: {c['page']}; }}
-QFrame#card {{ background: {c['card']}; border: 1px solid {c['grid']}; border-radius: 8px; }}
+QFrame#card {{ background: {c['header']}; border: 1px solid {c['line']}; border-radius: 4px; }}
 QLabel {{ background: transparent; }}
-QLabel#title {{ font-size: 18px; font-weight: 600; }}
+QLabel#title {{ font-size: 28px; font-weight: 700; letter-spacing: 1px; }}
+QLabel#mode {{ font-size: 12px; font-weight: 600; color: {c['accent']}; }}
+QLabel#clock {{ font-size: 13px; font-family: "Consolas", "DejaVu Sans Mono"; color: {c['soft']}; }}
+QFrame#toolbar {{ background: {c['header']}; border: 1px solid {c['line']}; border-radius: 4px; }}
+QLabel#temp-heading {{ font-size: 16px; font-weight: 700; color: {c['temp']}; }}
+QLabel#pressure-heading {{ font-size: 16px; font-weight: 700; color: {c['pressure']}; }}
+QLabel#sensor-source {{ font-size: 10px; color: {c['soft']}; }}
+QLabel#reading-status {{ font-size: 10px; font-weight: 600; color: {c['soft']}; }}
+QLabel#reading-status[state="recent"] {{ color: {c['good']}; }}
+QLabel#reading-status[state="stale"] {{ color: {c['warn']}; }}
+QLabel#reading-status[state="unavailable"] {{ color: {c['idle']}; }}
+QLabel#unit {{ font-size: 11px; color: {c['soft']}; }}
+QLabel#instrument-name {{ font-size: 13px; font-weight: 650; }}
+QLabel#instrument-status {{ font-size: 12px; color: {c['soft']}; }}
 QLabel#h2 {{ font-size: 15px; font-weight: 600; }}
 QLabel#soft {{ color: {c['soft']}; }}
 QLabel#group {{ color: {c['soft']}; font-weight: 600; padding: 6px 8px 0 8px; }}
-QLabel#value {{ font-size: 16px; font-weight: 600; }}
-QLabel#value[stale="true"] {{ color: {c['soft']}; font-weight: 400; }}
+QLabel#value {{ font-size: 26px; font-weight: 650; font-family: "Segoe UI", "DejaVu Sans"; }}
+QLabel#value[kind="pressure"] {{ font-size: 23px; }}
+QLabel#value[stale="true"] {{ color: {c['soft']}; }}
+QLabel#value[unavailable="true"] {{ font-size: 18px; color: {c['soft']}; }}
 QLabel#bigvalue {{ font-size: 30px; font-weight: 600; }}
 QLabel#bigvalue[stale="true"] {{ color: {c['soft']}; font-weight: 400; }}
 QLabel#tilename {{ font-weight: 600; }}
 QLabel#problem {{ color: {c['bad']}; }}
-QFrame#tile {{ background: {c['card']}; border: 1px solid {c['grid']}; border-radius: 6px; }}
+QFrame#tile {{ background: {c['card']}; border: 1px solid {c['line']}; border-radius: 4px; }}
 QFrame#plain {{ background: {c['card']}; border: 0; }}
 QFrame#bigcard {{ background: {c['card']}; border: 1px solid {c['line']}; border-radius: 10px; }}
-QLabel#banner {{ background: {c['warn']}; color: #191919; padding: 3px 10px; border-radius: 6px; }}
-QLabel#tip {{ background: {c['card']}; border: 1px solid {c['line']}; border-radius: 6px; padding: 6px; }}
+QLabel#banner {{ background: {c['warn']}; color: #191919; padding: 3px 10px; border-radius: 4px; }}
+QLabel#tip {{ background: {c['card']}; border: 1px solid {c['line']}; border-radius: 4px; padding: 6px; }}
 QPushButton, QToolButton, QComboBox, QDateEdit, QLineEdit, QDoubleSpinBox {{
-  background: {c['card']}; border: 1px solid {c['line']}; border-radius: 6px;
+  background: {c['card']}; border: 1px solid {c['line']}; border-radius: 4px;
   padding: 3px 9px; min-height: 18px; }}
 QComboBox::drop-down, QDateEdit::drop-down {{ border: 0; width: 24px; }}
 QComboBox::down-arrow, QDateEdit::down-arrow {{ image: url("{_arrow(c)}"); width: 10px; height: 10px; }}
@@ -84,7 +85,7 @@ QPushButton:hover, QToolButton:hover {{ background: {c['hover']}; }}
 QPushButton:focus, QToolButton:focus, QLineEdit:focus, QDateEdit:focus, QComboBox:focus {{
   border: 1px solid {c['accent']}; }}
 QPushButton:disabled, QLineEdit:disabled {{ color: {c['idle']}; }}
-QPushButton:checked {{ background: {c['accent']}; border-color: {c['accent']}; color: white; }}
+QPushButton:checked {{ background: {c['accent']}; border-color: {c['accent']}; color: {c['page'] if c is DARK else "#ffffff"}; }}
 QPushButton#tab {{ font-weight: 600; padding: 4px 14px; border: 0; border-radius: 0;
   background: transparent; color: {c['soft']}; border-bottom: 2px solid transparent; }}
 QPushButton#tab:hover {{ color: {c['ink']}; }}
@@ -93,7 +94,7 @@ QSplitter::handle:hover {{ background: {c['grid']}; }}
 QPushButton#small {{ padding: 0 6px; min-height: 16px; font-size: 11px; }}
 QPushButton#chip:checked {{ background: {c['card']}; color: {c['ink']}; border-color: {c['line']}; }}
 QPushButton#chip {{ background: {c['page']}; color: {c['idle']}; border-color: {c['grid']}; }}
-QPushButton#primary {{ background: {c['accent']}; border-color: {c['accent']}; color: white; font-weight: 600; }}
+QPushButton#primary {{ background: {c['accent']}; border-color: {c['accent']}; color: {c['page'] if c is DARK else "#ffffff"}; font-weight: 600; }}
 QTableWidget, QTabWidget::pane, QAbstractItemView {{ background: {c['card']}; border: 1px solid {c['grid']}; gridline-color: {c['grid']}; }}
 QHeaderView::section {{ background: {c['page']}; border: 0; padding: 6px; color: {c['soft']}; }}
 QTableWidget QLineEdit {{ border-radius: 0; padding: 2px 6px; }}

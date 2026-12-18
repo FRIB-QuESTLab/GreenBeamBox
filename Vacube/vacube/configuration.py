@@ -115,8 +115,8 @@ def default_settings():
             if s.recordable
         },
         "channels": channels,
-        "theme": "light",
-        "view": "temp",  # temp, pressure or split
+        "theme": "dark",
+        "view": "split",  # temp, pressure or split
         "view_only": True,
         "start_on_open": False,
         # Limits for the "all channels" plots and for each panel as a whole.

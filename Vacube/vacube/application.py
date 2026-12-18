@@ -71,6 +71,7 @@ def main(argv=None):
     app.setWindowIcon(QtGui.QIcon(icon))
     if demo:
         settings_data = configuration.default_settings()
+        settings_data["view_only"] = False  # Demo records only simulated readings.
         root = configuration.application_data_folder() / "demo"
         make_demo(root)
         settings_data["log_root"] = str(root)
