@@ -13,7 +13,6 @@ from PySide6 import QtGui, QtWidgets
 from vacube import configuration
 from vacube.data import log_files
 from vacube.instruments import SimulatedInstrument
-from vacube.interface.main_window import MainWindow
 
 
 def make_demo(root):
@@ -73,6 +72,12 @@ def main(argv=None):
         getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(__file__))), "assets", "vacube.ico"
     )
     app.setWindowIcon(QtGui.QIcon(icon))
+    from vacube.interface.startup import StartupSplash
+    splash = StartupSplash()
+    splash.show()
+    splash.advance(0.12, "Loading interface")
+    from vacube.interface.main_window import MainWindow
+    splash.advance(0.35, "Loading settings and data")
     if demo:
         settings_data = configuration.default_settings()
         settings_data["view_only"] = False  # Demo records only simulated readings.
@@ -81,10 +86,15 @@ def main(argv=None):
         settings_data["log_root"] = str(root)
         for s in settings_data["instruments"].values():
             s["interval"] = 2
+        splash.advance(0.65, "Building dashboard")
         win = MainWindow(settings_data, demo=True, save=lambda c: None)
     else:
-        win = MainWindow(configuration.load())
+        settings_data = configuration.load()
+        splash.advance(0.65, "Building dashboard")
+        win = MainWindow(settings_data)
+    splash.advance(1.0, "Ready")
     win.showMaximized()
+    splash.finish(win)
     if demo:
         win.record_all()
     return app.exec()
