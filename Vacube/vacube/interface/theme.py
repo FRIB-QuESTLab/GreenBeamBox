@@ -7,14 +7,14 @@ LIGHT = dict(
     page="#e8edf1", card="#fdfefe", ink="#192b39", soft="#536778",
     grid="#e0e8ee", line="#c5d0d9", accent="#176780", hover="#e0edf2",
     good="#237c65", warn="#9b650c", bad="#b43245", idle="#8293a0",
-    header="#dce5eb", temp="#176780", pressure="#98621c",
+    header="#f5f5f5", header_line="#d4d4d4", header_hover="#eaeaea", header_card="#ffffff", temp="#176780", pressure="#98621c",
     series=["#156e9c", "#bd682d", "#008970", "#a37b08", "#b54f84", "#258047", "#7662bb", "#ca4950"],
 )
 DARK = dict(
     page="#111a23", card="#1a2632", ink="#eef4f8", soft="#9bafbe",
     grid="#293a48", line="#344958", accent="#65c7dc", hover="#263a49",
     good="#72d5a9", warn="#f5c26c", bad="#ff8991", idle="#718596",
-    header="#15212b", temp="#65c7dc", pressure="#f0b76a",
+    header="#202020", header_line="#444444", header_hover="#353535", header_card="#292929", temp="#65c7dc", pressure="#f0b76a",
     series=["#67c9e4", "#ecad69", "#78d3ad", "#e4c86d", "#df96c2", "#9bdc75", "#b8a4ee", "#f28d91"],
 )
 
@@ -57,12 +57,13 @@ def build_stylesheet(c):
     return f"""
 * {{ font-family: "{sans}"; font-size: 12px; color: {c['ink']}; }}
 QMainWindow, QDialog, QWidget#page {{ background: {c['page']}; }}
-QFrame#card {{ background: {c['header']}; border: 1px solid {c['line']}; border-radius: 4px; }}
+QWidget#top-header {{ background: {c['header']}; }}
+QFrame#card {{ background: {c['header']}; border: 1px solid {c['header_line']}; border-radius: 4px; }}
 QLabel {{ background: transparent; }}
 QLabel#title {{ font-size: 19px; font-weight: 700; letter-spacing: 1px; }}
 QLabel#mode {{ font-size: 12px; font-weight: 600; color: {c['accent']}; }}
 QLabel#clock {{ font-size: 13px; font-family: "{mono}"; color: {c['soft']}; }}
-QFrame#toolbar {{ background: {c['header']}; border: 1px solid {c['line']}; border-radius: 4px; }}
+QFrame#toolbar {{ background: {c['header']}; border: 1px solid {c['header_line']}; border-radius: 4px; }}
 QLabel#temp-heading {{ font-size: 16px; font-weight: 700; color: {c['temp']}; }}
 QLabel#pressure-heading {{ font-size: 16px; font-weight: 700; color: {c['pressure']}; }}
 QLabel#sensor-source {{ font-size: 10px; color: {c['soft']}; }}
@@ -107,6 +108,9 @@ QLabel#span-value {{ color: {c['soft']}; }}
 QLabel#span-value[active="true"] {{ color: {c['accent']}; font-weight: 700; }}
 QSlider::groove:horizontal {{ height: 4px; background: {c['line']}; border-radius: 2px; }}
 QSlider::handle:horizontal {{ background: {c['accent']}; width: 12px; margin: -4px 0; border-radius: 6px; }}
+QWidget#top-header QPushButton, QFrame#toolbar QToolButton, QFrame#toolbar QDateEdit {{ background: {c['header_card']}; border-color: {c['header_line']}; }}
+QWidget#top-header QPushButton:hover, QFrame#toolbar QToolButton:hover {{ background: {c['header_hover']}; }}
+QFrame#toolbar QSlider::groove:horizontal {{ background: {c['header_line']}; }}
 QSplitter::handle:hover {{ background: {c['grid']}; }}
 QPushButton#small {{ padding: 0 6px; min-height: 16px; font-size: 11px; }}
 QPushButton#chip:checked {{ background: {c['card']}; color: {c['ink']}; border-color: {c['line']}; }}

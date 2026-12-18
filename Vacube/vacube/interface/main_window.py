@@ -59,7 +59,9 @@ class MainWindow(QtWidgets.QMainWindow):
         v.setSpacing(4)
         # The header identifies the mode at a glance; no simulated value
         # can be mistaken for a physical instrument reading.
-        header = QtWidgets.QHBoxLayout()
+        top_header = QtWidgets.QWidget(page)
+        top_header.setObjectName("top-header")
+        header = QtWidgets.QHBoxLayout(top_header)
         header.setContentsMargins(2, 0, 2, 0)
         header.addWidget(label("VACUBE", "title"))
         header.addSpacing(12)
@@ -86,7 +88,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.cards[instrument_id] = card
             line.addWidget(card, 1)
         header.insertLayout(3, line, 1)
-        v.addLayout(header)
+        v.addWidget(top_header)
         self._update_header()
 
         toolbar = QtWidgets.QFrame()

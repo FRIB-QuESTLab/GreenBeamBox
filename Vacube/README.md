@@ -2,6 +2,10 @@
 
 Temperature and vacuum pressure monitoring for the QuEST lab at MSU/FRIB.
 
+## v0.2.14 — Neutral header
+
+Neutral grayscale header and toolbar surfaces in both themes; plot colors and status accents are unchanged.
+
 ## v0.2.13 — Continuous laser sweep
 
 The laser makes one linear 1.2-second sweep after dashboard initialization, independent of loading milestones. The existing logo fade and dashboard crossfade are retained.
