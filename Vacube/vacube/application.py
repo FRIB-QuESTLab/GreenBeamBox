@@ -75,9 +75,7 @@ def main(argv=None):
     from vacube.interface.startup import StartupSplash
     splash = StartupSplash()
     splash.reveal()
-    splash.advance(0.12, "Loading interface")
     from vacube.interface.main_window import MainWindow
-    splash.advance(0.35, "Loading settings and data")
     if demo:
         settings_data = configuration.default_settings()
         settings_data["view_only"] = False  # Demo records only simulated readings.
@@ -86,13 +84,11 @@ def main(argv=None):
         settings_data["log_root"] = str(root)
         for s in settings_data["instruments"].values():
             s["interval"] = 2
-        splash.advance(0.65, "Building dashboard")
         win = MainWindow(settings_data, demo=True, save=lambda c: None)
     else:
         settings_data = configuration.load()
-        splash.advance(0.65, "Building dashboard")
         win = MainWindow(settings_data)
-    splash.advance(1.0, "Ready")
+    splash.travel()
     splash.finish(win)
     if demo:
         win.record_all()

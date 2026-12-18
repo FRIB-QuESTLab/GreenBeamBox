@@ -37,7 +37,6 @@ class StartupSplash(QtWidgets.QWidget):
             self.backdrop = QtGui.QPixmap.fromImage(blurred)
             self.backdrop.setDevicePixelRatio(shot.devicePixelRatio())
         self.progress = 0.0
-        self.status = 'Starting Vacube'
         self.animation = QtCore.QVariantAnimation(self)
         self.animation.setEasingCurve(QtCore.QEasingCurve.InOutSine)
         self.animation.valueChanged.connect(self._frame)
@@ -48,19 +47,19 @@ class StartupSplash(QtWidgets.QWidget):
     def _frame(self, value):
         self.progress = float(value)
 
-    def advance(self, progress, status):
-        self.status = status
-        self.animation.stop()
-        self.animation.setStartValue(self.progress)
-        self.animation.setEndValue(float(progress))
-        self.animation.setDuration(260)
-        # A local event loop allows the beam to animate between real stages.
+    def travel(self):
+        """Run one uninterrupted, time-based beam sweep after initialization."""
+        self.animation.setEasingCurve(QtCore.QEasingCurve.Linear)
+        self.animation.setStartValue(0.0)
+        self.animation.setEndValue(1.0)
+        self.animation.setDuration(1200)
         loop = QtCore.QEventLoop()
         self.animation.finished.connect(loop.quit)
         self.animation.start()
         loop.exec(QtCore.QEventLoop.ExcludeUserInputEvents)
         self.animation.finished.disconnect(loop.quit)
-        self.update()
+        self.progress = 1.0
+        self.repaint()
 
     def _fade(self, duration, update_opacity):
         """Ease between visibility states while Qt continues painting."""

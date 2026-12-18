@@ -2,6 +2,10 @@
 
 Temperature and vacuum pressure monitoring for the QuEST lab at MSU/FRIB.
 
+## v0.2.13 — Continuous laser sweep
+
+The laser makes one linear 1.2-second sweep after dashboard initialization, independent of loading milestones. The existing logo fade and dashboard crossfade are retained.
+
 ## v0.2.12 — Startup crossfade
 
 The splash fades in over 320 ms, then crossfades into the dashboard over 480 ms after the laser completes. Plot enlargement is unchanged.
