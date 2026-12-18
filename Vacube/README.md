@@ -2,6 +2,10 @@
 
 Temperature and vacuum pressure monitoring for the QuEST lab at MSU/FRIB.
 
+## v0.2.19 — Inter typography
+
+Inter is preferred for the interface, plot axes and proportional numerical readings. The clock retains its fixed-width font.
+
 ## v0.2.18 — Compact temperature axes
 
 Dashboard temperature plots reserve 34 pixels for the Y-axis instead of 48. Pressure and enlarged plot margins are unchanged to retain room for longer labels.
@@ -70,10 +74,10 @@ historical calendar day. Back to live restores the last live duration.
 
 ## Typography
 
-Install IBM Plex Sans and IBM Plex Mono (Regular, Medium, SemiBold and Bold)
-from the official IBM Plex project: https://github.com/IBM/plex . Restart Vacube
-after installing. If the fonts are unavailable, Vacube uses installed system
-fonts instead. Publication exports retain their existing typography.
+Install Inter (Regular, Medium, SemiBold and Bold) from https://rsms.me/inter/ .
+Restart Vacube after installing. If Inter is unavailable, Vacube uses installed
+system fonts instead. The clock retains its fixed-width font. Publication exports
+retain their existing typography.
 
 ## Start here (Windows)
 

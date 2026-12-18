@@ -41,11 +41,11 @@ def _arrow(c):
 
 
 def font_family(mono=False):
-    """Prefer installed IBM Plex fonts; retain a usable system fallback."""
+    """Prefer Inter for the interface; keep a fixed-width clock font."""
     from PySide6 import QtGui
 
     candidates = ("IBM Plex Mono", "Consolas", "DejaVu Sans Mono") if mono else (
-        "IBM Plex Sans", "Segoe UI", "DejaVu Sans"
+        "Inter", "Inter Variable", "Segoe UI", "DejaVu Sans"
     )
     available = set(QtGui.QFontDatabase.families())
     return next((name for name in candidates if name in available),
@@ -78,11 +78,11 @@ QLabel#instrument-status {{ font-size: 10px; color: {c['soft']}; }}
 QLabel#h2 {{ font-size: 15px; font-weight: 600; }}
 QLabel#soft {{ color: {c['soft']}; }}
 QLabel#group {{ color: {c['soft']}; font-weight: 600; padding: 6px 8px 0 8px; }}
-QLabel#value {{ font-size: 26px; font-weight: 500; font-family: "{mono}"; }}
+QLabel#value {{ font-size: 26px; font-weight: 500; font-family: "{sans}"; }}
 QLabel#value[kind="pressure"] {{ font-size: 23px; }}
 QLabel#value[stale="true"] {{ color: {c['soft']}; }}
 QLabel#value[unavailable="true"] {{ font-size: 18px; color: {c['soft']}; }}
-QLabel#bigvalue {{ font-size: 30px; font-weight: 500; font-family: "{mono}"; }}
+QLabel#bigvalue {{ font-size: 30px; font-weight: 500; font-family: "{sans}"; }}
 QLabel#bigvalue[stale="true"] {{ color: {c['soft']}; font-weight: 400; }}
 QLabel#tilename {{ font-weight: 600; }}
 QLabel#problem {{ color: {c['bad']}; }}
