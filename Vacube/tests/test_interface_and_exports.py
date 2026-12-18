@@ -3,6 +3,9 @@ import os
 import time
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
+
+if os.name == "nt":
+    os.environ.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts"))
 import numpy as np
 import pytest
 from PySide6 import QtCore, QtGui, QtTest, QtWidgets
@@ -340,13 +343,13 @@ def test_axis_ticks():
     assert all(len(a.tickValues(v, v * 1.1, 80)[0][1]) >= 4 for v in (1.9, 4.2, 29.1, 35.9, 290))
     a.setLogMode(y=True)
     major, minor = a.tickValues(-7.2, -3.1, 200)
-    assert a.tickStrings(major[1], 1, 1) == ["10⁻⁷", "10⁻⁶", "10⁻⁵", "10⁻⁴"]
+    assert a.tickStrings(major[1], 1, 1) == ["1e-7", "1e-6", "1e-5", "1e-4"]
     assert len(minor[1]) > 25
     for lo, hi in [(-7.2, -6.1), (-7.2, -7.1)]:
         spacing, values = a.tickValues(lo, hi, 120)[0]
         assert len(values) >= 4
         assert len(set(a.tickStrings(values, 1, spacing))) == len(values)
-    assert a.tickStrings([np.log10(5e-5)], 1, 1) == ["5×10⁻⁵"]
+    assert a.tickStrings([np.log10(5e-5)], 1, 1) == ["5e-5"]
     t = TimeAxis("bottom", "#000")
     assert t.tickStrings(t.tickValues(0, 86400, 400)[0][1], 1, 21600)[:2] == ["Jan 1", "06:00"]
 
@@ -441,3 +444,80 @@ def test_fresh_install_defaults_to_passive_monitoring():
     assert not settings["start_on_open"]
     assert all(not item["port"] for item in settings["instruments"].values())
     assert settings["view"] == "split"
+
+
+@pytest.mark.parametrize("big", [False, True])
+def test_pressure_numbers_are_drawn(app, win, monkeypatch, big):
+    """pyqtgraph silently leaves out labels that are too wide for the axis."""
+    import pyqtgraph as pg
+
+    drawn, original = {}, pg.AxisItem.drawPicture
+
+    def spy(axis, painter, frame, ticks, text):
+        drawn[id(axis)] = [t[-1] for t in text]
+        return original(axis, painter, frame, ticks, text)
+
+    monkeypatch.setattr(pg.AxisItem, "drawPicture", spy)
+    tile = win.panels[1].shown[1]
+    if big:
+        win.enlarge(tile)
+        pause(app, 0.3)
+        tile = win.big.tile
+    axis = tile.plot.getPlotItem().getAxis("left")
+    for lo in np.linspace(-8, 2, 23):
+        for span in (0.05, 0.1, 0.3, 0.7, 1.2, 2.5, 4, 8):
+            tile.view_box.setYRange(lo, lo + span, padding=0)
+            tile.plot.grab()
+            labels = drawn[id(axis)]
+            assert len(labels) >= 2, (lo, span, labels)
+            assert len(set(labels)) == len(labels)
+
+
+def test_labels_never_overlap():
+    from vacube.interface.plot_axes import LABEL_GAP, ValueAxis
+
+    for log_mode, starts, spans in (
+        (False, (0, 1.85, 4.2, 29.1, 290), (0.05, 0.2, 3, 60, 300)),
+        (True, np.linspace(-8, 2, 23), (0.05, 0.3, 0.7, 1.2, 2.5, 4, 8)),
+    ):
+        axis = ValueAxis("left", "#000")
+        axis.setLogMode(y=log_mode)
+        for lo in starts:
+            for span in spans:
+                for size in (55, 80, 120, 200):
+                    marks = axis.tickValues(lo, lo + span, size)[0][1]
+                    assert len(marks) >= 2
+                    assert min(np.diff(marks)) / span * size >= LABEL_GAP - 2, (lo, span, size)
+
+
+def test_automatic_recording_waits_for_the_window(app, tmp_path, monkeypatch):
+    """Start-up order: splash closed, window open, and only then recording."""
+    from types import SimpleNamespace
+
+    from vacube import application
+    from vacube.interface import startup
+
+    monkeypatch.setenv("VACUBE_HOME", str(tmp_path))
+    settings_data = configuration.default_settings()
+    settings_data.update(view_only=False, start_on_open=True)
+    configuration.save(settings_data)
+    order = []
+
+    class Splash(startup.StartupSplash):
+        def __init__(self):
+            super().__init__()
+            order.append(self)
+
+    def record(win):
+        order.append((order[0].isVisible(), win.isVisible()))
+
+    monkeypatch.setattr(startup, "StartupSplash", Splash)
+    monkeypatch.setattr(main_window.MainWindow, "record_all", record)
+    monkeypatch.setattr(application, "QtWidgets", SimpleNamespace(QApplication=lambda argv: app))
+    monkeypatch.setattr(application.sys, "excepthook", application.sys.excepthook)
+    monkeypatch.setattr(app, "exec", lambda: 0, raising=False)
+    application.main(["vacube"])
+    assert order[1:] == [(False, True)]
+    for w in app.topLevelWidgets():
+        if isinstance(w, main_window.MainWindow) and w.isVisible():
+            w.close()

@@ -2,6 +2,10 @@
 
 Temperature and vacuum pressure monitoring for the QuEST lab at MSU/FRIB.
 
+## v0.2.20 — Pressure labels and startup order
+
+Pressure axes use round values that fit, so their numbers are always drawn. Temperature labels no longer overlap on small windows. Automatic recording starts after the main window has opened and the splash has closed.
+
 ## v0.2.19 — Inter typography
 
 Inter is preferred for the interface, plot axes and proportional numerical readings. The clock retains its fixed-width font.

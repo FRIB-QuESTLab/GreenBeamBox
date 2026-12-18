@@ -38,7 +38,11 @@ class MainWindow(QtWidgets.QMainWindow):
         self.start_reader()
         self.clock = QtCore.QTimer(self, interval=1000, timeout=self.tick)
         self.clock.start()
-        if settings_data["start_on_open"] and not settings_data["view_only"]:
+
+    def start_if_requested(self):
+        """Automatic recording. Called once the window is open and the splash is
+        gone, so a warning can never be hidden behind it."""
+        if self.settings_data["start_on_open"] and not self.settings_data["view_only"]:
             self.record_all()
 
     def record_all(self):

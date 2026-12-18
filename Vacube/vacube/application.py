@@ -92,4 +92,6 @@ def main(argv=None):
     splash.finish(win)
     if demo:
         win.record_all()
+    else:
+        win.start_if_requested()
     return app.exec()

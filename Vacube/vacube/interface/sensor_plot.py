@@ -175,8 +175,11 @@ class SensorPlot(QtWidgets.QFrame):
         if big:
             axes["left"].setLabel(f"{plot_export.NAMES[kind]} ({self.unit})", color=ink)
         # Temperature labels need less room than logarithmic pressure labels.
-        # Keep enlarged plots unchanged, including their axis title.
-        axes["left"].setWidth(72 if big else (34 if kind == "temp" else 48))
+        # Allow extra space for enlarged plots and their axis titles.
+        # Pressures need room for a label such as 3.85e-7; pyqtgraph leaves out
+        # any label that does not fit.
+        widths = {"temp": (34, 72), "pressure": (58, 84)}
+        axes["left"].setWidth(widths[kind][big])
         if big:
             axes["bottom"].setLabel("Local time", color=ink)
         item.layout.setContentsMargins(1, 9, 5, 3)

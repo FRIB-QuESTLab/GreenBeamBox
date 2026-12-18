@@ -7,8 +7,15 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui
 
 from vacube.data import log_files
-from vacube.interface.shared_widgets import SUP
 from vacube.interface.theme import font_family
+
+
+LABEL_GAP = 13  # pixels from one label to the next, so they never overlap
+# Round pressures to label, from sparse to dense: (smallest step, digits).
+ROUND_PRESSURES = [(1, [1]), (1, [1, 2, 5]), (0.5, [1, 1.5, 2, 3, 5, 7])] + [
+    (step, np.arange(round(1 / step), round(10 / step)) * step)
+    for step in (1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01)
+]
 
 
 class _Axis(pg.AxisItem):
@@ -41,8 +48,13 @@ class ValueAxis(_Axis):
             rough = (hi - lo) / max(4, size / 42)
             ten = 10.0 ** math.floor(math.log10(rough))
             m = next(m for m in (1, 2, 5, 10) if m * ten >= rough * 0.999)
-            while len(_multiples(lo, hi, m * ten)) < 4:  # keep four readable scale marks
-                m, ten = {10: (5, ten), 5: (2, ten), 2: (1, ten), 1: (5, ten / 10)}[m]
+            while (count := len(_multiples(lo, hi, m * ten))) < 4:
+                # Aim for four scale marks, but only while the labels still fit.
+                finer = {10: (5, ten), 5: (2, ten), 2: (1, ten), 1: (5, ten / 10)}[m]
+                fits = finer[0] * finer[1] / (hi - lo) * size >= LABEL_GAP
+                if count >= 2 and not fits:
+                    break
+                m, ten = finer
             return [
                 (m * ten, _multiples(lo, hi, m * ten)),
                 (0, _multiples(lo, hi, m * ten / (4 if m == 2 else 5))),
@@ -52,15 +64,23 @@ class ValueAxis(_Axis):
         inner = [v for v in inner if lo <= v <= hi]
         step = max(1, math.ceil((b - a + 1) / max(4, size / 24)))
         decades = [float(v) for v in range(a, b + 1) if v % step == 0]
-        if len(decades) >= 4:
+        if len(decades) >= (4 if step == 1 else 2):
             small = inner if step == 1 else [float(v) for v in range(a, b + 1)]
             return [(step, decades), (0, small)]
-        # Under two decades: label 1-2-5 values as well.
-        few = [math.log10(m) + d for d in range(a - 1, b + 1) for m in (1, 2, 5)]
-        few = [v for v in few if lo <= v <= hi]
-        if len(few) >= 4:
-            return [(1, few), (0, inner)]
-        # For narrow pressure ranges, use evenly spaced log coordinates.
+        # A narrower range: use the sparsest set of round values with four labels,
+        # or failing that the fullest set whose labels still fit.
+        best = []
+        for step, digits in ROUND_PRESSURES:
+            marks = [math.log10(m) + d for d in range(a - 1, b + 1) for m in digits]
+            marks = [v for v in marks if lo <= v <= hi]
+            gap = min(np.diff(marks), default=math.inf) / (hi - lo) * size
+            if gap >= LABEL_GAP and len(marks) > len(best[1] if best else []):
+                best = [step, marks]
+                if len(marks) >= 4:
+                    break
+        if best and len(best[1]) >= 2:
+            return [tuple(best), (0, inner)]
+        # Zoomed in extremely far: use evenly spaced log coordinates.
         # Labels below convert these back to actual pressure values.
         return [((hi - lo) / 5, list(np.linspace(lo, hi, 6)[1:-1])), (0, inner)]
 
@@ -75,8 +95,7 @@ class ValueAxis(_Axis):
             if math.isclose(m, 1, rel_tol=1e-5):
                 m = 1.0
             digits = max(3, 2 - math.floor(math.log10(max(abs(spacing), 1e-12))))
-            power = f"10{str(e).translate(SUP)}"
-            out.append(power if m == 1 else f"{m:.{digits}g}×{power}")
+            out.append(f"{m:.{digits}g}e{e}")
         return out
 
 
