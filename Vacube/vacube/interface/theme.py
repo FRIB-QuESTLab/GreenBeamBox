@@ -4,15 +4,15 @@
 PRINT_SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 
 LIGHT = dict(
-    page="#f5f5f5", card="#ffffff", ink="#192b39", soft="#536778",
-    grid="#e5e5e5", line="#d4d4d4", accent="#176780", hover="#eaeaea",
+    page="#e8edf1", card="#fdfefe", ink="#192b39", soft="#536778",
+    grid="#e0e8ee", line="#c5d0d9", accent="#176780", hover="#e0edf2",
     good="#237c65", warn="#9b650c", bad="#b43245", idle="#8293a0",
     header="#f5f5f5", header_line="#d4d4d4", header_hover="#eaeaea", header_card="#ffffff", temp="#176780", pressure="#98621c",
     series=["#156e9c", "#bd682d", "#008970", "#a37b08", "#b54f84", "#258047", "#7662bb", "#ca4950"],
 )
 DARK = dict(
-    page="#202020", card="#292929", ink="#eef4f8", soft="#9bafbe",
-    grid="#393939", line="#444444", accent="#65c7dc", hover="#353535",
+    page="#111a23", card="#1a2632", ink="#eef4f8", soft="#9bafbe",
+    grid="#293a48", line="#344958", accent="#65c7dc", hover="#263a49",
     good="#72d5a9", warn="#f5c26c", bad="#ff8991", idle="#718596",
     header="#202020", header_line="#444444", header_hover="#353535", header_card="#292929", temp="#65c7dc", pressure="#f0b76a",
     series=["#67c9e4", "#ecad69", "#78d3ad", "#e4c86d", "#df96c2", "#9bdc75", "#b8a4ee", "#f28d91"],
@@ -56,7 +56,8 @@ def build_stylesheet(c):
     sans, mono = font_family(), font_family(mono=True)
     return f"""
 * {{ font-family: "{sans}"; font-size: 12px; color: {c['ink']}; }}
-QMainWindow, QDialog, QWidget#page {{ background: {c['page']}; }}
+QMainWindow, QWidget#page {{ background: {c['header']}; }}
+QDialog, QWidget#dashboard-body {{ background: {c['page']}; }}
 QWidget#top-header {{ background: {c['header']}; }}
 QFrame#card {{ background: {c['header']}; border: 1px solid {c['header_line']}; border-radius: 4px; }}
 QLabel {{ background: transparent; }}

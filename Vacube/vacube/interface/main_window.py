@@ -55,8 +55,8 @@ class MainWindow(QtWidgets.QMainWindow):
         page = QtWidgets.QWidget(self)
         page.setObjectName("page")
         v = QtWidgets.QVBoxLayout(page)
-        v.setContentsMargins(8, 4, 8, 6)
-        v.setSpacing(4)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(0)
         # The header identifies the mode at a glance; no simulated value
         # can be mistaken for a physical instrument reading.
         top_header = QtWidgets.QWidget(page)
@@ -88,7 +88,12 @@ class MainWindow(QtWidgets.QMainWindow):
             self.cards[instrument_id] = card
             line.addWidget(card, 1)
         header.insertLayout(3, line, 1)
-        v.addWidget(top_header)
+        header_area = QtWidgets.QWidget(page)
+        header_layout = QtWidgets.QVBoxLayout(header_area)
+        header_layout.setContentsMargins(8, 4, 8, 0)
+        header_layout.setSpacing(4)
+        header_layout.addWidget(top_header)
+        v.addWidget(header_area)
         self._update_header()
 
         toolbar = QtWidgets.QFrame()
@@ -150,8 +155,13 @@ class MainWindow(QtWidgets.QMainWindow):
         self.date.editingFinished.connect(self._date_typed)
         for w in (prev, self.date, nxt):
             bar.addWidget(w)
-        v.addWidget(toolbar)
+        header_layout.addWidget(toolbar)
 
+        dashboard = QtWidgets.QWidget(page)
+        dashboard.setObjectName("dashboard-body")
+        dashboard_layout = QtWidgets.QVBoxLayout(dashboard)
+        dashboard_layout.setContentsMargins(8, 4, 8, 6)
+        dashboard_layout.setSpacing(4)
         channels = [
             Channel(s, i, self.settings_data, c)
             for s in configuration.SOURCES.values()
@@ -177,12 +187,13 @@ class MainWindow(QtWidgets.QMainWindow):
             body.addWidget(p)
             self.panels.append(p)
         body.setSizes([1000] * len(self.panels))
-        v.addWidget(body, 1)
+        dashboard_layout.addWidget(body, 1)
         self.nothing = label(
             "Every channel here is hidden. Turn some on under Settings > Channels.", "soft"
         )
         self.nothing.setAlignment(QtCore.Qt.AlignCenter)
-        v.addWidget(self.nothing, 1)
+        dashboard_layout.addWidget(self.nothing, 1)
+        v.addWidget(dashboard, 1)
         self._show_panels()
         self.setCentralWidget(page)
         page.setFocusPolicy(QtCore.Qt.ClickFocus)
