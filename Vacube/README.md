@@ -2,6 +2,10 @@
 
 Temperature and vacuum pressure monitoring for the QuEST lab at MSU/FRIB.
 
+## v0.2.18 — Compact temperature axes
+
+Dashboard temperature plots reserve 34 pixels for the Y-axis instead of 48. Pressure and enlarged plot margins are unchanged to retain room for longer labels.
+
 ## v0.2.17 — Edge-to-edge toolbar
 
 The navigation toolbar spans the window width with square edges and retained control padding. Dashboard colors are unchanged.
