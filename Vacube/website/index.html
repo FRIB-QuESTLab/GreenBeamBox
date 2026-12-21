@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f9ff">
+  <meta name="description" content="Cryogenic vacuum monitoring for QuEST Lab.">
+  <title>Vacube for Windows</title>
+  <link rel="icon" type="image/webp" href="vacube.webp">
+  <style>
+    :root{color-scheme:light;--ink:#203149;--muted:#627991;--blue:#4388c7;--line:#d6e7f7;--pale:#f4f9ff}
+    *{box-sizing:border-box}
+    body{min-height:100vh;margin:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 44%,#edfaff 0,#fff 65%);color:var(--ink);font:16px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px}
+    main{width:min(100%,540px);text-align:center;padding:42px 34px 34px;border:1px solid var(--line);border-radius:24px;background:#ffffffed;box-shadow:0 14px 48px #397fb018,0 0 0 1px #c8e1f433}
+    .atom-animation{display:block;width:132px;height:132px;margin:0 auto 10px}
+    h1{font-size:clamp(30px,7vw,40px);line-height:1.15;letter-spacing:-.04em;margin:0}
+    p{margin:12px 0 24px;color:var(--muted)}
+    .download{display:inline-flex;min-height:52px;align-items:center;justify-content:center;padding:0 24px;border-radius:12px;background:var(--blue);color:white;text-decoration:none;font-weight:700;box-shadow:0 5px 15px #4388c744;transition:transform .16s,background .16s,box-shadow .16s}
+    .download:hover{background:#3478b6;transform:translateY(-1px);box-shadow:0 8px 19px #4388c755}
+    .download:focus-visible{outline:3px solid #84b9eb;outline-offset:3px}
+    .version{margin:12px 0 0;font-size:13px;color:#7890a8}
+    .note{margin:28px 0 0;padding:14px 16px;border:1px solid #e1ebf5;border-radius:12px;background:#f8fbff;text-align:left;font-size:14px;color:#536c83}
+    .note strong{color:#344e68}
+    @media(max-width:480px){main{padding:34px 22px 24px}.download{width:100%}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+  </style>
+</head>
+<body>
+  <main>
+    <img class="atom-animation" src="vacube.webp" alt="Vacube emblem" style="border-radius:18px">
+    <h1>Vacube</h1>
+    <p>Cryogenic vacuum monitoring for QuEST Lab.</p>
+    <button class="download" disabled style="border:0;opacity:.65;cursor:not-allowed;font:inherit;font-weight:700">Download for Windows</button>
+    <div class="version">Version 0.2.20 (preview) · Windows 11</div>
+    <div class="note"><strong>Installing:</strong> The Windows installer will be available following the first packaged release.</div>
+  </main>
+  
+</body>
+</html>
+
