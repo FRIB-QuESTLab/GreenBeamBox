@@ -507,17 +507,35 @@ class MainWindow(QtWidgets.QMainWindow):
         self.refresh_status()
 
     def closeEvent(self, e):
+        updater = getattr(self, "update_controller", None)
+
+        if updater is not None and updater.busy():
+            QtWidgets.QMessageBox.information(
+                self,
+                "Update in progress",
+                "Please wait for the update operation to finish."
+            )
+            e.ignore()
+            return
+
         busy = self.active()
         if busy and not self.demo:
-            names = " and ".join(configuration.SOURCES[r.instrument_id].label for r in busy)
+            names = " and ".join(
+                configuration.SOURCES[r.instrument_id].label
+                for r in busy
+            )
             box = QtWidgets.QMessageBox(
                 QtWidgets.QMessageBox.Question,
                 "Stop recording?",
                 f"{names} will stop recording if you close the app.",
                 parent=self,
             )
-            stop = box.addButton("Stop and close", QtWidgets.QMessageBox.AcceptRole)
-            keep = box.addButton("Keep recording", QtWidgets.QMessageBox.RejectRole)
+            stop = box.addButton(
+                "Stop and close", QtWidgets.QMessageBox.AcceptRole
+            )
+            keep = box.addButton(
+                "Keep recording", QtWidgets.QMessageBox.RejectRole
+            )
             box.setDefaultButton(keep)
             box.exec()
             if box.clickedButton() is not stop:

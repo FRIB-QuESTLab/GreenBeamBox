@@ -94,4 +94,13 @@ def main(argv=None):
         win.record_all()
     else:
         win.start_if_requested()
+
+        from vacube.updater import is_installed
+
+        if is_installed():
+            from vacube.interface.update_controller import UpdateController
+
+            win.update_controller = UpdateController(win)
+            win.update_controller.start()
+
     return app.exec()
