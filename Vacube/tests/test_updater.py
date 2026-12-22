@@ -274,3 +274,55 @@ def test_handoff_rejects_invalid_checksum(tmp_path, checksum):
 
     with pytest.raises(ValueError, match="Invalid installer checksum"):
         updater.launch_installer_after_exit((installer, checksum))
+
+
+@pytest.mark.parametrize("known_size", [True, False])
+def test_download_progress(monkeypatch, tmp_path, known_size):
+    data = b"x" * (2 * 1024 * 1024 + 100)
+    checksum = hashlib.sha256(data).hexdigest()
+    folder = tmp_path / "download"
+    folder.mkdir()
+
+    monkeypatch.setattr(
+        updater.tempfile, "mkdtemp",
+        lambda **kwargs: str(folder)
+    )
+
+    def fake_urlopen(url, **kwargs):
+        if url.endswith("checksum"):
+            return io.BytesIO(checksum.encode())
+
+        response = io.BytesIO(data)
+        response.headers = (
+            {"Content-Length": str(len(data))}
+            if known_size else {}
+        )
+        return response
+
+    monkeypatch.setattr(
+        updater.urllib.request, "urlopen", fake_urlopen
+    )
+
+    events = []
+
+    update = {
+        "filename": "installer.exe",
+        "installer_url": "https://example.com/installer",
+        "checksum_url": "https://example.com/checksum",
+    }
+
+    installer, verified = updater.download_update(
+        update, lambda *args: events.append(args)
+    )
+
+    total = len(data) if known_size else 0
+
+    assert events == [
+        (1048576, total, "downloading"),
+        (2097152, total, "downloading"),
+        (len(data), total, "downloading"),
+        (len(data), total, "verifying"),
+    ]
+
+    assert verified == checksum
+    assert installer.read_bytes() == data

@@ -106,7 +106,7 @@ def sha256_file(path):
 def recording_blocks_update(window):
     """Never permit installation while recording threads exist."""
     return bool(window.active())
-def download_update(update):
+def download_update(update, progress=None):
     """Download an installer and verify its SHA-256 checksum."""
 
     folder = Path(tempfile.mkdtemp(prefix="Vacube-update-"))
@@ -124,9 +124,19 @@ def download_update(update):
         with urllib.request.urlopen(
             update["installer_url"], timeout=60
         ) as response:
+            total = int(response.headers.get("Content-Length", 0)) if hasattr(response, "headers") else 0
+            received = 0
+
             with installer.open("wb") as file:
                 while chunk := response.read(1024 * 1024):
                     file.write(chunk)
+                    received += len(chunk)
+
+                    if progress is not None:
+                        progress(received, total, "downloading")
+
+        if progress is not None:
+            progress(received, total, "verifying")
 
         if sha256_file(installer) != expected:
             raise ValueError("Installer checksum mismatch.")
@@ -182,6 +192,7 @@ class UpdateChecker(QtCore.QThread):
 class UpdateDownloader(QtCore.QThread):
     """Download and verify an installer without freezing the GUI."""
 
+    progress = QtCore.Signal(object, object, str)
     ready = QtCore.Signal(object)
     failed = QtCore.Signal(str)
 
@@ -191,7 +202,7 @@ class UpdateDownloader(QtCore.QThread):
 
     def run(self):
         try:
-            installer = download_update(self.update)
+            installer = download_update(self.update, self.progress.emit)
             self.ready.emit(installer)
 
         except Exception as exc:

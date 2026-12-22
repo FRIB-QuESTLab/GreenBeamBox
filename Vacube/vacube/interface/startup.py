@@ -7,36 +7,85 @@ class StartupSplash(QtWidgets.QWidget):
     def __init__(self):
         super().__init__(None, QtCore.Qt.SplashScreen | QtCore.Qt.FramelessWindowHint | QtCore.Qt.WindowStaysOnTopHint)
         self.setAttribute(QtCore.Qt.WA_TranslucentBackground)
-        self.resize(840, 300)
-        self.move(QtGui.QGuiApplication.primaryScreen().availableGeometry().center() - self.rect().center())
-        # Capture before showing the splash, so the desktop is not recursively captured.
         screen = QtGui.QGuiApplication.primaryScreen()
-        origin = self.pos() - screen.geometry().topLeft()
-        shot = screen.grabWindow(0, origin.x(), origin.y(), self.width(), self.height())
+        geometry = screen.geometry()
+        self.setGeometry(geometry)
+
+        shot = screen.grabWindow(0)
         self.backdrop = QtGui.QPixmap()
+
         if not shot.isNull():
+            import numpy as np
             from PIL import Image, ImageFilter
-            img = shot.toImage().convertToFormat(QtGui.QImage.Format_RGBA8888)
-            pixels = Image.frombytes("RGBA", (img.width(), img.height()), bytes(img.bits()), "raw", "RGBA", img.bytesPerLine())
-            pixels = pixels.filter(ImageFilter.GaussianBlur(6 * shot.devicePixelRatio()))
-            pixels = Image.blend(pixels, Image.new("RGBA", pixels.size, (245, 249, 250, 255)), 0.12)
-            # Raised-cosine feather: zero slope at both ends of each transition.
-            # A broad fade avoids a visible rectangular patch on the desktop.
-            from PIL import ImageChops
-            w, h = pixels.size
-            def opacity(i, size, fraction):
-                t = min(1.0, min(i, size - 1 - i) / max(1, size * fraction))
-                return round(255 * (0.5 - 0.5 * math.cos(math.pi * t)))
-            mx = Image.new("L", (w, 1))
-            mx.putdata([opacity(i, w, 0.23) for i in range(w)])
-            my = Image.new("L", (1, h))
-            my.putdata([opacity(i, h, 0.36) for i in range(h)])
-            pixels.putalpha(ImageChops.multiply(mx.resize((w, h)), my.resize((w, h))))
-            raw = pixels.tobytes()
-            blurred = QtGui.QImage(raw, w, h, w * 4, QtGui.QImage.Format_RGBA8888).copy()
-            self.backdrop = QtGui.QPixmap.fromImage(blurred)
-            self.backdrop.setDevicePixelRatio(shot.devicePixelRatio())
+
+            img = shot.toImage().convertToFormat(
+                QtGui.QImage.Format_RGBA8888
+            )
+
+            original = Image.frombytes(
+                "RGBA", (img.width(), img.height()),
+                bytes(img.bits()), "raw", "RGBA",
+                img.bytesPerLine()
+            )
+
+            w, h = original.size
+            dpr = shot.devicePixelRatio()
+
+            x = np.linspace(-1, 1, w, dtype=np.float32)
+            y = np.linspace(-1, 1, h, dtype=np.float32)
+
+            distance = (
+                (x[None, :] / 0.65)**2
+                + (y[:, None] / 0.48)**2
+            )
+
+            strength = np.exp(-distance * 1.4)
+
+            result = original.filter(
+                ImageFilter.GaussianBlur(2 * dpr)
+            )
+
+            for radius, threshold in [(10, 0.0), (25, 0.3), (45, 0.6)]:
+                blurred = original.filter(
+                    ImageFilter.GaussianBlur(radius * dpr)
+                )
+
+                t = np.clip(
+                    (strength - threshold) / 0.4, 0, 1
+                )
+                t = t*t*(3 - 2*t)
+
+                mask = Image.fromarray(
+                    np.rint(t * 255).astype(np.uint8)
+                )
+
+                result = Image.composite(blurred, result, mask)
+
+            tint = Image.new(
+                "RGBA", (w, h), (245, 249, 250, 255)
+            )
+
+            light = np.clip(
+                0.12 + 0.80 * strength**0.35, 0, 1
+            )
+
+            mask = Image.fromarray(
+                np.rint(light * 255).astype(np.uint8)
+            )
+
+            result = Image.composite(tint, result, mask)
+
+            raw = result.tobytes()
+            backdrop = QtGui.QImage(
+                raw, w, h, w * 4,
+                QtGui.QImage.Format_RGBA8888
+            ).copy()
+
+            self.backdrop = QtGui.QPixmap.fromImage(backdrop)
+            self.backdrop.setDevicePixelRatio(dpr)
+
         self.progress = 0.0
+        self.status = ""
         self.animation = QtCore.QVariantAnimation(self)
         self.animation.setEasingCurve(QtCore.QEasingCurve.InOutSine)
         self.animation.valueChanged.connect(self._frame)
@@ -46,6 +95,16 @@ class StartupSplash(QtWidgets.QWidget):
 
     def _frame(self, value):
         self.progress = float(value)
+
+    def set_progress(self, fraction, status=""):
+        self.progress = max(0.0, min(1.0, float(fraction)))
+        self.status = status
+        self.update()
+
+    def dismiss(self):
+        self.timer.stop()
+        self.animation.stop()
+        self.close()
 
     def travel(self):
         """Run one uninterrupted, time-based beam sweep after initialization."""
@@ -105,7 +164,11 @@ class StartupSplash(QtWidgets.QWidget):
         p.setRenderHints(QtGui.QPainter.Antialiasing | QtGui.QPainter.TextAntialiasing)
         if not self.backdrop.isNull():
             p.drawPixmap(self.rect(), self.backdrop)
-        p.scale(self.width()/720, self.height()/260)
+        p.translate(
+            (self.width() - 840) / 2,
+            (self.height() - 300) / 2
+        )
+        p.scale(840 / 720, 300 / 260)
         navy, teal, red = map(QtGui.QColor, ('#183747', '#86b9bd', '#d54b40'))
         def line(x1,y1,x2,y2,color,width=4):
             pen = QtGui.QPen(color, width)
@@ -157,4 +220,14 @@ class StartupSplash(QtWidgets.QWidget):
             for i in range(16):
                 a=i*math.pi/8; r=20 if i%2==0 else 12
                 line(x1,y1,x1+r*math.cos(a),y1+r*math.sin(a),red,1.3)
+        if self.status:
+            font = QtGui.QFont("Segoe UI")
+            font.setPixelSize(15)
+            p.setFont(font)
+            p.setPen(navy)
+            p.drawText(
+                QtCore.QRectF(40, 199, 640, 35),
+                QtCore.Qt.AlignCenter,
+                self.status,
+            )
         p.end()
