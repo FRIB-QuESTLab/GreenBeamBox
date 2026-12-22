@@ -195,3 +195,82 @@ def test_installation_guard(monkeypatch, active, closes, should_launch):
 
     if active:
         assert "close" not in calls
+
+
+@pytest.mark.parametrize("cleanup_fails", [True, False])
+def test_interrupted_download(monkeypatch, tmp_path, cleanup_fails):
+    folder = tmp_path / "download"
+    folder.mkdir()
+
+    monkeypatch.setattr(
+        updater.tempfile, "mkdtemp", lambda **kwargs: str(folder)
+    )
+
+    def failed_download(*args, **kwargs):
+        raise TimeoutError("Download interrupted")
+
+    monkeypatch.setattr(
+        updater.urllib.request, "urlopen", failed_download
+    )
+
+    if cleanup_fails:
+        def failed_cleanup(*args, **kwargs):
+            raise PermissionError("File locked")
+
+        monkeypatch.setattr(updater.Path, "unlink", failed_cleanup)
+
+    update = {
+        "filename": "installer.exe",
+        "installer_url": "https://example.com/installer",
+        "checksum_url": "https://example.com/checksum",
+    }
+
+    with pytest.raises(TimeoutError, match="Download interrupted"):
+        updater.download_update(update)
+
+    assert folder.exists() == cleanup_fails
+
+
+def test_installer_handoff_command(monkeypatch, tmp_path):
+    import subprocess
+
+    installer = tmp_path / "installer.exe"
+    installer.write_bytes(b"test")
+    expected = updater.sha256_file(installer)
+
+    calls = []
+
+    monkeypatch.setenv("SystemRoot", r"C:\Windows")
+    monkeypatch.setattr(
+        subprocess, "CREATE_NO_WINDOW", 0, raising=False
+    )
+    monkeypatch.setattr(
+        subprocess, "Popen",
+        lambda args, **kwargs: calls.append(args)
+    )
+
+    updater.launch_installer_after_exit((installer, expected))
+
+    assert len(calls) == 1
+
+    command = calls[0][-1]
+
+    assert "Get-Process -Name Vacube" in command
+    assert "Get-FileHash" in command
+    assert expected in command
+    assert "installation.log" in command
+    assert "-Wait -PassThru" in command
+    assert "$process.ExitCode -eq 0" in command
+    assert "Remove-Item" in command
+    assert "catch" in command
+    assert command.index("Get-FileHash") < command.index("Start-Process")
+    assert command.index("$process.ExitCode -eq 0") < command.index("Remove-Item")
+
+
+@pytest.mark.parametrize("checksum", ["invalid", "0" * 63])
+def test_handoff_rejects_invalid_checksum(tmp_path, checksum):
+    installer = tmp_path / "installer.exe"
+    installer.write_bytes(b"test")
+
+    with pytest.raises(ValueError, match="Invalid installer checksum"):
+        updater.launch_installer_after_exit((installer, checksum))

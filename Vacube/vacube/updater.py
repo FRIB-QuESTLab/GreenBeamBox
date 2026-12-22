@@ -134,8 +134,13 @@ def download_update(update):
         return installer, expected
 
     except Exception:
-        installer.unlink(missing_ok=True)
-        folder.rmdir()
+        try:
+            installer.unlink(missing_ok=True)
+            folder.rmdir()
+        except OSError:
+            logging.getLogger(__name__).exception(
+                "Failed to clean up incomplete update"
+            )
         raise
 def is_installed():
     """Only enable updates for the standard Windows installation."""
@@ -206,15 +211,31 @@ def launch_installer_after_exit(download):
         raise ValueError('Invalid installer checksum.')
     escaped = str(installer).replace("'", "''")
 
+    log_path = installer.parent / "installation.log"
+    log_escaped = str(log_path).replace("'", "''")
+
     command = (
         "$ErrorActionPreference = 'Stop'; "
+        f"$log = '{log_escaped}'; "
+        "try { "
+        "Add-Content -LiteralPath $log -Value 'Waiting for Vacube to exit'; "
         "$deadline = (Get-Date).AddSeconds(60); "
         "while (Get-Process -Name Vacube -ErrorAction SilentlyContinue) { "
-        "if ((Get-Date) -gt $deadline) { exit 1 }; "
+        "if ((Get-Date) -gt $deadline) { throw 'Shutdown timed out' }; "
         "Start-Sleep -Milliseconds 500 }; "
         f"$actual = (Get-FileHash -LiteralPath '{escaped}' -Algorithm SHA256).Hash; "
-        f"if ($actual -ne '{expected}') {{ exit 2 }}; "
-        f"Start-Process -FilePath '{escaped}'"
+        f"if ($actual -ne '{expected}') {{ throw 'Checksum mismatch' }}; "
+        "Add-Content -LiteralPath $log -Value 'Checksum verified'; "
+        f"$process = Start-Process -FilePath '{escaped}' -Wait -PassThru; "
+        "Add-Content -LiteralPath $log -Value ('Installer exit code: ' + $process.ExitCode); "
+        "if ($process.ExitCode -eq 0) { "
+        f"Remove-Item -LiteralPath '{escaped}' -Force; "
+        "Add-Content -LiteralPath $log -Value 'Installer cleaned up'; "
+        "} else { throw 'Installer did not complete successfully' }; "
+        "} catch { "
+        "Add-Content -LiteralPath $log -Value $_.Exception.Message; "
+        "exit 1 "
+        "}"
     )
 
     subprocess.Popen(
